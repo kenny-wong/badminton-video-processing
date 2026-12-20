@@ -39,6 +39,27 @@ test('suggest lines videos up with matches in order, one each', () => {
   assert.deepEqual(suggest(groups, matches).map((s) => [s.ids, s.matchId, s.lateMin]), [[[1], 10, 25], [[2], 11, 40]]);
 });
 
+test('order of play comes first: a day running an hour late still pairs the videos with the matches in turn', () => {
+  // Two matches filmed game by game, 65 and 49 minutes late. The first pair of
+  // videos is nearer the second match's time, but taking it would leave the
+  // second pair with nothing.
+  const groups = groupParts([
+    { id: 1, recordedAt: at('17:50'), duration: 434 }, { id: 2, recordedAt: at('17:59'), duration: 430 },
+    { id: 3, recordedAt: at('19:03'), duration: 324 }, { id: 4, recordedAt: at('19:10'), duration: 389 },
+  ]);
+  const matches = [
+    { id: 10, startsAt: at('16:45'), duration: 25, games: [[21, 13], [21, 12]] },
+    { id: 11, startsAt: at('18:15'), duration: 22, games: [[21, 5], [21, 9]] },
+  ];
+  const s = suggest(groups, matches);
+  assert.deepEqual(s.map((x) => [x.ids, x.matchId, x.lateMin]), [[[1, 2], 10, 65], [[3, 4], 11, 48]]);
+  assert.ok(s.every((x) => x.margin > 12));
+  // A video after the last match doesn't push the rest back a match.
+  const stray = groupParts(['09:56', '10:27', '13:44', '14:10', '14:33', '15:38'].map((t, i) => ({ id: i + 1, recordedAt: at(t), duration: 400 })));
+  const day = ['09:00', '09:15', '09:30', '10:15', '14:00', '14:30', '15:00'].map((t, i) => ({ id: 20 + i, startsAt: at(t) }));
+  assert.deepEqual(suggest(stray, day).map((x) => [x.ids, x.matchId]), [[[1], 22], [[2], 23], [[3], 24], [[4], 25], [[5], 26]]);
+});
+
 test('a video with no plausible match is left out', () => {
   const groups = groupParts([{ id: 1, recordedAt: at('18:00'), duration: 600 }]);
   assert.deepEqual(suggest(groups, [{ id: 10, startsAt: at('09:00') }]), []);
