@@ -56,6 +56,7 @@ const ROUTES = [
   ['DELETE', '/api/analysis', analysis.remove],
   ['GET', '/api/tournaments', tournaments.onRequestGet],
   ['POST', '/api/tournaments', tournaments.onRequestPost],
+  ['POST', '/api/tournaments/latest', tournaments.latest],
   ['GET', '/api/tournaments/:id', tournaments.getOne],
   ['POST', '/api/tournaments/:id/refresh', tournaments.refresh],
   ['DELETE', '/api/tournaments/:id', tournaments.onRequestDelete],

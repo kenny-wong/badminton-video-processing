@@ -266,6 +266,9 @@ label.field { display: block; font-weight: 650; margin: 18px 0 6px; }
 .notice.warn { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 20%, transparent); }
 .notice.info { background: var(--info-bg); color: var(--info); border-color: color-mix(in srgb, var(--info) 20%, transparent); }
 .notice.stack { display: block; }
+.latest-outcome p, .latest-outcome ul { margin: 0; }
+.latest-outcome ul { padding-left: 20px; }
+.latest-outcome li + li { margin-top: 2px; }
 .notice-msg { font-weight: 600; }
 .notice-more { margin-top: 6px; white-space: normal; }
 .notice-more > summary, .notice-more[open] > summary { color: inherit; width: max-content; gap: 4px; margin-bottom: 0; }
