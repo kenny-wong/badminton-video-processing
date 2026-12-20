@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { openDb } from '../lib/db.js';
-import { importPlayerTournaments, resultsComplete } from '../lib/player-import.js';
+import { importLatest, importPlayerTournaments, lastFetch, LATEST_KEY, resultsComplete } from '../lib/player-import.js';
 import { saveTournament } from '../lib/tournaments.js';
 import { parseMatches } from '../lib/schedule.js';
 import { PAGE } from './fixtures/be-pages.js';
@@ -104,3 +104,88 @@ test('an event with no matches at all, read after it ended, isn’t read again; 
   db.prepare("UPDATE tournaments SET imported_at = '2026-10-24T08:00:00Z' WHERE badminfo_id = ?").run(T1); // read on the day: draws may still come
   assert.equal(resultsComplete(db, T1, '2026-11-02'), false);
 });
+
+// ---- importLatest: everyone on the Players list at once ----
+
+const P2 = '00000000-0000-0000-0000-0000000000b2';
+const P3 = '00000000-0000-0000-0000-0000000000b3';
+const T4 = '44444444-4444-4444-4444-444444444444';
+const T5 = '55555555-5555-5555-5555-555555555555';
+const OLD = '66666666-6666-6666-6666-666666666666';
+const tour = (id, name, start, end = start) => ({ tournament: { id, name, startDate: `${start}T00:00:00`, endDate: `${end}T00:00:00` }, rubbers: [] });
+const DATES = { [T1]: ['2026-10-24'], [T2]: ['2026-11-21', '2026-11-22'], [T4]: ['2026-11-08'], [T5]: ['2026-10-20'], [OLD]: ['2026-08-01'] };
+
+function latestFakes() {
+  const fetched = [];
+  const players = {
+    [PLAYER]: { name: 'Amy Lee', upcomingTournaments: [{ id: T2, name: 'Example Autumn Gold', startDate: '2026-11-21T00:00:00', endDate: '2026-11-22T00:00:00' }],
+      competitionsWithRubbers: [tour(T1, 'Example Junior Gold', '2026-10-24'), tour(T4, 'Example November Silver', '2026-11-08'), tour(OLD, 'Example Summer Bronze', '2026-08-01')] },
+    [P2]: { name: 'Ben Ng', competitionsWithRubbers: [tour(T4, 'Example November Silver', '2026-11-08'), tour(T5, 'Example October Bronze', '2026-10-20')] },
+  };
+  return {
+    fetched,
+    fetchJson: async (url) => {
+      const id = url.split('/').pop();
+      return players[id] ? { json: players[id] } : { error: 'unavailable' };
+    },
+    fetchOne: async (link) => {
+      const id = link.split('/').pop();
+      fetched.push(id);
+      const [start, end = start] = DATES[id];
+      return { beId: `be-${id}`, badminfoId: id, name: `Tournament ${id.slice(0, 1)}`, start, end, matches: id === T1 ? parseMatches(PAGE, '20261024') : [] };
+    },
+  };
+}
+
+function listed(db) {
+  const add = db.prepare('INSERT INTO favourites (name, player_id, starred, position) VALUES (?, ?, ?, ?)');
+  add.run('Amy Lee', PLAYER, 1, 0);
+  add.run('Ben Ng', P2, 0, 1); // on the list, not starred: still looked up
+  add.run('Cara Fox', P3, 0, 2); // badminfo won't answer for her
+  add.run('Dan Name Only', null, 0, 3); // no badminfo link: nothing to ask
+}
+
+test('getting the latest tournaments: new ones since the last fetch for everyone listed, each read once, unfinished ones updated', async () => {
+  const db = openDb();
+  listed(db);
+  const f = latestFakes();
+  // Already in the app, last read on 1 Nov: T1 finished with every result, T2 still to come.
+  for (const id of [T1, T2]) saveTournament(db, await f.fetchOne(pageUrlOf(id)));
+  db.prepare("UPDATE matches SET games = '[[21,10],[21,12]]', winner = 1").run();
+  db.prepare("UPDATE tournaments SET imported_at = '2026-11-01T08:00:00Z'").run();
+  f.fetched.length = 0;
+  assert.deepEqual(lastFetch(db), { at: '2026-11-01T08:00:00Z', since: null }, 'before the first run: the newest import');
+
+  const r = await importLatest(db, { ...f, today: '2026-11-15' });
+  assert.equal(r.since, '2026-10-18', 'two weeks before the last fetch');
+  assert.deepEqual(f.fetched, [T5, T4, T2], 'in date order; T1 finished, the August one before the last fetch');
+  assert.deepEqual(r.imported.map((t) => [t.start, t.who]), [['2026-10-20', ['Ben Ng']], ['2026-11-08', ['Amy Lee', 'Ben Ng']]]);
+  assert.deepEqual(r.updated.map((t) => t.start), ['2026-11-21']);
+  assert.equal(r.complete, 1);
+  assert.deepEqual(r.failedPlayers.map((p) => p.name), ['Cara Fox']);
+  assert.equal(r.players, 3);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tournaments').get().n, 4);
+
+  const saved = lastFetch(db);
+  assert.equal(saved.since, '2026-10-18');
+  assert.ok(saved.at > '2026-11-01', 'the run is remembered');
+  assert.ok(db.prepare('SELECT 1 FROM settings WHERE key = ?').get(LATEST_KEY));
+});
+
+test('the first fetch ever takes every tournament; no listed badminfo players or no answer at all is an error', async () => {
+  const db = openDb();
+  listed(db);
+  const f = latestFakes();
+  const r = await importLatest(db, { ...f, today: '2026-11-15' });
+  assert.equal(r.since, null);
+  assert.equal(r.imported.length, 5, 'the August one too: nothing was fetched before');
+
+  await assert.rejects(importLatest(openDb(), f), /Players list/);
+  const quiet = openDb();
+  quiet.prepare("INSERT INTO favourites (name, player_id, starred) VALUES ('Cara Fox', ?, 1)").run(P3);
+  await assert.rejects(importLatest(quiet, f), /couldn’t be reached/);
+});
+
+function pageUrlOf(id) {
+  return `https://badminfo.com/Tournament/${id}`;
+}

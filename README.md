@@ -28,6 +28,8 @@ Open **Players** and type each player's name, or paste their badminfo player lin
 
 On **Tournaments**, paste the tournament's link from **badminfo** or **Badminton England** and click **Import**. Every match comes in with its time, court, players and result.
 
+Or click **Get latest tournaments**: it brings in every tournament the players on your Players list (those with a badminfo link) have entered since the last fetch, upcoming ones included, and updates results still missing.
+
 Not on those sites? Type a name and click **Make tournament**, then add the matches yourself.
 
 The **To do** list shows what's left: videos to tag, to render and to upload.

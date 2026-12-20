@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.2.0', date: '2026-12-20', notes: [
+    'Get latest tournaments, on the Tournaments page: one click brings in the tournaments everyone on your Players list has entered since the last fetch, upcoming ones too, and updates the ones still waiting for results. Each tournament is read once however many of your players entered it, and the list shows what came in and who entered each. Finished tournaments with every result in aren’t fetched again.',
+  ] },
   { version: '2.1.0', date: '2026-11-28', notes: [
     'Rallies from the enrolment planner: a match or game whose video has no rallies tagged takes them from the game recorded rally by rally on the planner (by you or any VIP account), each placed on the video by the time it was tapped, with its winner, who served first and the score the video starts at. Rallies you tagged are never replaced, a tagging you clear isn’t filled again, and filled ones are marked tagged automatically, to review. Only games recorded to their end with tap times are used. Settings → Enrolment planner lists what was filled and what is waiting, and why.',
   ] },

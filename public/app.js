@@ -35,6 +35,7 @@ import { matchStar } from './match-star.js';
 import { correctedTitle, openScoreDialog } from './score-dialog.js';
 import { doubtNotice } from './link-doubts.js';
 import { courtDisplay } from './shared/venues.js';
+import { latestHint, latestSummary } from './shared/latest-fetch.js';
 import { updatedSince, versionAdvice } from './shared/version.js';
 import { backLinks, pageShown } from './nav.js';
 import { readPrefs as readUploadPrefs } from './youtube-panel.js';
@@ -275,8 +276,9 @@ async function runJob(box, start) {
 async function renderHome() {
   setTab('home');
   document.title = 'Badminton Video';
-  const [{ settings }, { tournaments }, todo, { favourites: favs }] = await Promise.all([api('/api/settings'), api('/api/tournaments'), api('/api/overview'), api('/api/favourites')]);
+  const [{ settings }, { tournaments, latestFetch }, todo, { favourites: favs }] = await Promise.all([api('/api/settings'), api('/api/tournaments'), api('/api/overview'), api('/api/favourites')]);
   const importMsg = h('div');
+  const latest = latestControls(latestFetch);
   const scanBox = h('div');
   const link = h('input', { type: 'url', placeholder: 'https://badminfo.com/Tournament/… or https://be.tournamentsoftware.com/tournament/…', 'aria-label': 'Tournament link' });
   const importBtn = h('button', { class: 'primary', type: 'submit' }, icon('import', 16), 'Import');
@@ -503,7 +505,9 @@ async function renderHome() {
       h('img', { class: 'setup-art', src: 'visual-kit/shuttle-video.png', alt: '', width: 190, height: 175, loading: 'lazy', onerror: dropMissing })) : null,
     h('div', { class: 'home-grid' },
       h('div', { class: 'card stack' },
-        h('h3', { class: 'card-title' }, icon('import'), 'Import a tournament'),
+        h('div', { class: 'row spread' }, h('h3', { class: 'card-title' }, icon('import'), 'Import a tournament'), latest.button),
+        latest.hint,
+        latest.box,
         form,
         h('p', { class: 'hint' }, 'Re-importing the same tournament updates times, courts and results, and keeps your tagging.'),
         h('div', { class: 'small muted' }, 'Not on badminfo or Badminton England? Make your own and add its matches by hand:'),
@@ -1459,6 +1463,43 @@ function returnTo(back, table) {
 /** What a folder scan found, in a sentence. */
 function scanText(r) {
   return `Found ${r.found} video${r.found === 1 ? '' : 's'}; ${r.added} new or changed.${r.moved ? ` ${r.moved} found at a new place.` : ''}${r.linked ? ` ${r.linked} linked to ${r.linked === 1 ? 'a match' : 'matches'}.` : ''}${r.notConnected ? ` ${r.notConnected} tournament folder${r.notConnected === 1 ? ' isn’t' : 's aren’t'} on a connected drive.` : ''}${r.failed ? ` ${r.failed} couldn't be read.` : ''}${r.removed ? ` ${r.removed} gone from ${r.removed === 1 ? 'its folder was' : 'their folders were'} taken off the list.` : ''}${r.missing ? ` ${r.missing} missing ${r.missing === 1 ? 'one is' : 'ones are'} kept (linked to a match, or the folder can't be reached).` : ''}`;
+}
+
+let latestDone = null; // the last "Get latest tournaments" outcome, shown once by the Tournaments page drawn after it
+
+/**
+ * "Get latest tournaments" on the Tournaments page: runs the job (progress in
+ * `box`), then draws the page again with the outcome in the same place.
+ */
+function latestControls(last) {
+  const box = h('div');
+  const done = latestDone;
+  latestDone = null;
+  if (done) {
+    const line = (t) => h('li', {}, t.id ? h('a', { href: `#/t/${t.id}` }, t.name) : t.name,
+      h('span', { class: 'muted' }, ` · ${day(t.start)}${t.who?.length ? ` · ${t.who.join(', ')}` : ''}`));
+    fill(box, h('div', { class: `notice ${done.skipped.length || done.failedPlayers.length ? 'warn' : 'ok'} stack latest-outcome` },
+      h('p', {}, latestSummary(done)),
+      done.imported.length ? h('ul', { class: 'small' }, done.imported.map(line)) : null,
+      done.updated.length ? h('details', { class: 'small' }, h('summary', {}, `Updated (${done.updated.length})`), h('ul', {}, done.updated.map(line))) : null,
+      done.skipped.length ? h('details', { class: 'small' }, h('summary', {}, `Couldn’t be read (${done.skipped.length})`),
+        h('ul', {}, done.skipped.map((t) => h('li', {}, t.name, h('span', { class: 'muted' }, ` · ${day(t.start)}: ${t.reason}`))))) : null));
+  }
+  const button = h('button', {
+    type: 'button',
+    title: 'Ask badminfo which tournaments the players on your Players list have entered, import the new ones and update results still missing',
+    onclick: async () => {
+      button.disabled = true;
+      try {
+        latestDone = await runJob(box, () => api('/api/tournaments/latest', { method: 'POST' }));
+        router();
+      } catch (err) {
+        fill(box, errorNotice(err));
+        button.disabled = false;
+      }
+    },
+  }, icon('refresh', 16), 'Get latest tournaments');
+  return { button, box, hint: h('p', { class: 'hint' }, latestHint(last)) };
 }
 
 let scanned = null; // the last refresh's outcome, shown once by the page that is drawn after it

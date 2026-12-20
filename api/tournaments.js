@@ -1,5 +1,6 @@
 // GET /api/tournaments: every tournament with counts, and its progress for the favourites (`stats`: mine, players[key]).
 // POST /api/tournaments { link }: imports (or re-imports) one; { name } makes a custom tournament.
+// POST /api/tournaments/latest: job getting the Players list's tournaments since the last fetch (GET's `latestFetch`).
 // GET /api/tournaments/:id: its matches (each with its games' own rows, `units`, when
 //   filmed game by game), their videos, suggested links (one video per match or game) and links that go against the recording times (`doubts`).
 // POST /api/tournaments/:id/unlink-all: unlinks every video from its matches (each video carries its tagging).
@@ -26,7 +27,8 @@ import { beTournamentUrl } from '../lib/links.js';
 import { refreshProfiles, tournamentPeople } from '../lib/players.js';
 import { favouriteMatcher, favourites } from '../lib/favourites.js';
 import { findTools } from '../lib/ffmpeg.js';
-import { jobView } from '../lib/jobs.js';
+import { jobView, startJob } from '../lib/jobs.js';
+import { importLatest, lastFetch } from '../lib/player-import.js';
 import { startRender } from './matches.js';
 import { stageOf } from '../lib/overview.js';
 import { about } from './tournament-videos.js';
@@ -48,7 +50,13 @@ export function onRequestGet({ app }) {
   return json({ tournaments: rows.map((r) => ({
     ...tournamentFromRow(r), matches: r.match_count, filmed: r.filmed, rendered: r.rendered, uploaded: r.uploaded,
     stats: stats[r.id] ?? { mine: progress([], r.match_count), players: {} },
-  })) });
+  })), latestFetch: lastFetch(app.db) });
+}
+
+/** POST /api/tournaments/latest: the Players list's new tournaments since the last fetch, and results for unfinished ones (a job). */
+export function latest({ app }) {
+  const job = startJob('import', 'latest-tournaments', (j, signal) => importLatest(app.db, { job: j, signal }), { queue: 'import', label: 'Get latest tournaments' });
+  return json(jobView(job), 202);
 }
 
 async function importLink(app, link) {
