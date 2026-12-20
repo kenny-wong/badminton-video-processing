@@ -39,6 +39,7 @@ import { latestHint, latestSummary } from './shared/latest-fetch.js';
 import { updatedSince, versionAdvice } from './shared/version.js';
 import { backLinks, pageShown } from './nav.js';
 import { readPrefs as readUploadPrefs } from './youtube-panel.js';
+import { signinNotice } from './youtube-signin.js';
 import { shareButton } from './share-dialog.js';
 
 const main = document.getElementById('app');
@@ -803,12 +804,17 @@ async function renderTournament(id, notice = null, who = null) {
     // A re-rendered video replaces the one on YouTube, which can't be brought back: the one question asked here.
     const replace = reRendered(u);
     if (replace && !confirm(`Replace ${u.youtubeUrl} on YouTube?\n\nThe new render is uploaded, then the old video is deleted with its views and comments. The link changes, so links already shared stop working.`)) return;
-    try {
-      followUpload(u.id, await api(`/api/matches/${u.id}/youtube`, { method: 'POST', body: { file, privacy: prefs.privacy, playlist: prefs.playlist, replace } }));
-    } catch (err) {
-      remember(`upload:${u.id}`, err.code === 'signin' ? { message: 'Not signed in to YouTube', detail: 'Sign in first: open any video’s editor, Export tab, YouTube box, Sign in to YouTube.' } : err);
-      show(u.id);
-    }
+    const run = async () => {
+      try {
+        followUpload(u.id, await api(`/api/matches/${u.id}/youtube`, { method: 'POST', body: { file, privacy: prefs.privacy, playlist: prefs.playlist, replace } }));
+      } catch (err) {
+        // Nobody signed in (Google ends it after 7 days): open the sign-in, then upload once it's done.
+        if (err.code === 'signin') return fill(msg, signinNotice({ retry: run, errorNotice }));
+        remember(`upload:${u.id}`, err);
+        show(u.id);
+      }
+    };
+    await run();
   };
   // Jobs queued by Render all / Upload all: each video's row follows its own (progress, Stop), as when started there.
   const followQueued = (jobs, followOne) => {
@@ -1314,16 +1320,20 @@ async function renderTournament(id, notice = null, who = null) {
         const prefs = readUploadPrefs();
         const what = kind === 'rendered' ? 'every rendered video here that isn’t on YouTube yet' : 'the original of every filmed video here that isn’t rendered or on YouTube yet';
         if (!confirm(`Upload ${what}, as ${prefs.privacy}${prefs.playlist ? ', into the tournament’s playlist' : ''}?`)) return;
-        btn.disabled = true;
-        try {
-          const r = await api(`/api/tournaments/${id}/upload-all`, { method: 'POST', body: { kind, privacy: prefs.privacy, playlist: prefs.playlist } });
-          followQueued(r.jobs, followUpload);
-          fill(msg, h('div', { class: 'notice ok' }, r.queued ? [`Queued ${r.queued} upload${r.queued === 1 ? '' : 's'}: each shows its progress below. `, h('a', { href: '#/jobs' }, 'Jobs page')]
-            : kind === 'rendered' ? 'Nothing to upload: every rendered video here is on YouTube already.' : 'Nothing to upload: every filmed video here is rendered or on YouTube already.'));
-        } catch (err) {
-          fill(msg, errorNotice(err));
-        }
-        btn.disabled = false;
+        const run = async () => {
+          btn.disabled = true;
+          try {
+            const r = await api(`/api/tournaments/${id}/upload-all`, { method: 'POST', body: { kind, privacy: prefs.privacy, playlist: prefs.playlist } });
+            followQueued(r.jobs, followUpload);
+            fill(msg, h('div', { class: 'notice ok' }, r.queued ? [`Queued ${r.queued} upload${r.queued === 1 ? '' : 's'}: each shows its progress below. `, h('a', { href: '#/jobs' }, 'Jobs page')]
+              : kind === 'rendered' ? 'Nothing to upload: every rendered video here is on YouTube already.' : 'Nothing to upload: every filmed video here is rendered or on YouTube already.'));
+          } catch (err) {
+            // Nobody signed in (Google ends it after 7 days): open the sign-in, then upload once it's done.
+            fill(msg, err.code === 'signin' ? signinNotice({ retry: run, errorNotice, what: 'uploads' }) : errorNotice(err));
+          }
+          btn.disabled = false;
+        };
+        run();
       },
     }, icon('youtube', 16), label);
     return btn;

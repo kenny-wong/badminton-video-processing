@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.2.2', date: '2026-12-20', notes: [
+    'Upload, Upload all rendered and Upload all original on the tournament page work when YouTube has signed you out (Google does after 7 days): Google’s sign-in opens in your browser, and once you’re signed in the uploads start by themselves. Before, the page only said to sign in, with nowhere to do it.',
+  ] },
   { version: '2.2.1', date: '2026-12-20', notes: [
     'Suggested matches for videos follow the order of play: your videos go to your matches in turn even when the day runs well behind time. Before, the first video of a late day could be offered the next match because it was nearer the clock, leaving the last video with none. A video recorded after your last match no longer pushes the others back a match.',
   ] },

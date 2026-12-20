@@ -7,11 +7,11 @@
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { icon } from './icons.js';
+import { openOutside, youtubeSignIn } from './youtube-signin.js';
 
 const YOUTUBE_UPLOAD = 'https://www.youtube.com/upload'; // opens YouTube Studio's upload dialog
 const PREFS_KEY = 'badminton-video:youtube-upload:v1';
 const PRIVACY = [['unlisted', 'Unlisted: anyone with the link'], ['private', 'Private: only you'], ['public', 'Public']];
-const SIGNIN_WAIT_MS = 5 * 60_000;
 
 /** Add to playlist “Sankey U15”, or to a new playlist before the tournament's first upload. */
 const playlistLabel = (p) => (p ? `Add to ${p.exists ? 'playlist' : 'a new playlist'} “${p.title}”` : 'Add to the tournament’s playlist');
@@ -70,7 +70,6 @@ export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded
   const copyText = (label, text) => navigator.clipboard.writeText(text).then(() => say(`${label} copied`), () => say(`Couldn’t copy the ${label.toLowerCase()}`));
 
   /** Opens a YouTube or Google page in the normal browser, not inside the app's window. */
-  const openOutside = (url) => api('/api/youtube/open', { method: 'POST', body: { url } }).catch(() => window.open(url, '_blank', 'noopener'));
   // Links in the box (the uploaded video, the playlist, the audit form) go to the normal browser too.
   el.addEventListener('click', (e) => {
     const a = e.target.closest('a[target="_blank"]');
@@ -145,18 +144,12 @@ export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded
   };
 
   const signIn = async () => {
+    say('Finish signing in in the browser window that opened');
     try {
-      const { url } = await api('/api/youtube/signin', { method: 'POST' });
-      openOutside(url);
-      say('Finish signing in in the browser window that opened');
-      const until = Date.now() + SIGNIN_WAIT_MS;
-      const poll = async () => {
-        await refresh();
-        if (!yt.signedIn && Date.now() < until && el.isConnected) setTimeout(poll, 2000);
-      };
-      setTimeout(poll, 2000);
+      await youtubeSignIn({ alive: () => el.isConnected });
+      await refresh();
     } catch (err) {
-      fill(resultBox, errorNotice(err));
+      if (err.code !== 'gone') fill(resultBox, errorNotice(err));
     }
   };
 
