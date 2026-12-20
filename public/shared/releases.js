@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.2.1', date: '2026-12-20', notes: [
+    'Suggested matches for videos follow the order of play: your videos go to your matches in turn even when the day runs well behind time. Before, the first video of a late day could be offered the next match because it was nearer the clock, leaving the last video with none. A video recorded after your last match no longer pushes the others back a match.',
+  ] },
   { version: '2.2.0', date: '2026-12-20', notes: [
     'Get latest tournaments, on the Tournaments page: one click brings in the tournaments everyone on your Players list has entered since the last fetch, upcoming ones too, and updates the ones still waiting for results. Each tournament is read once however many of your players entered it, and the list shows what came in and who entered each. Finished tournaments with every result in aren’t fetched again.',
   ] },
