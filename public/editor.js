@@ -151,7 +151,7 @@ const KEYS = [
   ['← / →', 'back / on 2 s (Shift: 10 s)'],
   [', / .', 'one frame back / on'],
   ['[ / ]', 'slower / faster'],
-  ['Q / E', 'move selected start / end to now'],
+  ['Q / E', 'move the start / end of the rally at the playhead (or the selected one) to now'],
   ['M / F', 'match starts / finishes here'],
   ['H', 'toggle ★ favourite while a rally is running, or for the selected / just-played rally'],
   ['Delete', 'remove selected rally'],
@@ -1874,6 +1874,17 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
   // 1.5 s after its end): moved away (scrolled, sought, played on), the keys work from where the playhead is.
   const atSelected = (t = video.currentTime) => sel >= 0 && Boolean(rallies[sel]) && t >= rallies[sel].start - 1.5 && t <= rallies[sel].end + 1.5;
 
+  // Q / E: which rally's start / end moves to the playhead. The selected rally while the playhead is at it;
+  // else the rally the playhead is inside; else, for Q, the next rally when the playhead is in the gap before
+  // it (its start comes earlier), and for E the rally just before (its end goes later). -1 = none.
+  function edgeTarget(edge, t = video.currentTime) {
+    if (atSelected(t)) return sel;
+    const inside = rallies.findIndex((r) => t >= r.start && t <= r.end);
+    if (inside >= 0) return inside;
+    if (edge === 'start') return rallies.findIndex((r) => r.start > t);
+    return rallyAtOrBefore(t);
+  }
+
   // ↑ / ↓: the rally before / after the selected one while at it, else the one before / after the playhead
   // (↑ from inside a rally goes to its start).
   function stepRally(dir) {
@@ -1995,17 +2006,18 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
       case '?': keysDialog.showModal(); break;
       case 'ArrowUp': stepRally(-1); break;
       case 'ArrowDown': stepRally(1); break;
-      case 'q': case 'e':
-        if (sel >= 0) {
-          remember();
-          const r = rallies[sel];
-          if (key === 'q') r.start = Math.min(now(), r.end - 0.5);
-          else r.end = Math.max(now(), r.start + 0.5);
-          sel = sortKeep(r);
-          changed();
-          say(key === 'q' ? 'Start moved' : 'End moved');
-        }
+      case 'q': case 'e': {
+        const i = edgeTarget(key === 'q' ? 'start' : 'end');
+        if (i < 0) { say(key === 'q' ? 'No rally here: play into one (or just before it) and press Q' : 'No rally here: play into one (or just after it) and press E'); break; }
+        remember();
+        const r = rallies[i];
+        if (key === 'q') r.start = Math.min(now(), r.end - 0.5);
+        else r.end = Math.max(now(), r.start + 0.5);
+        sel = sortKeep(r);
+        changed();
+        say(`Rally ${sel + 1}: ${key === 'q' ? 'start' : 'end'} moved to ${clock(key === 'q' ? r.start : r.end)}`);
         break;
+      }
       case 'Delete': case 'Backspace':
         if (sel >= 0) {
           remember();
