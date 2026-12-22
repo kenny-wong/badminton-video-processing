@@ -658,9 +658,13 @@ async function renderTournament(id, notice = null, who = null) {
     try {
       const r = await api(unitPath(u), { method: 'PUT', body: { videoIds: ids } });
       const t = r.tagging;
-      renderTournament(id, !t ? null : t.moved
+      // The next game's chooser is then in the match's fold of games without a video: leave it open.
+      if (r.movedToGame1) expandedGames.add(u.parent.id);
+      const moved = r.movedToGame1 ? h('div', { class: 'notice ok' }, 'The video that was on the whole match is now Game 1’s.') : null;
+      const carried = !t ? null : t.moved
         ? h('div', { class: 'notice ok' }, `The video’s tagging (${t.rallies} rallies) came with it.`)
-        : h('div', { class: 'notice warn' }, `This ${unitName(u)} already had its own tagging, so it was kept; the video still carries its other tagging (${t.rallies} rallies) for one without any.`));
+        : h('div', { class: 'notice warn' }, `This ${unitName(u)} already had its own tagging, so it was kept; the video still carries its other tagging (${t.rallies} rallies) for one without any.`);
+      renderTournament(id, moved || carried ? h('div', {}, moved, carried) : null);
     } catch (err) {
       fill(msg, errorNotice(err));
     }
@@ -712,15 +716,18 @@ async function renderTournament(id, notice = null, who = null) {
     ondragstart: (e) => { e.dataTransfer.setData(VIDEO_TYPE, String(v.id)); e.dataTransfer.effectAllowed = 'link'; },
   }, icon('film', 14), videoLabel(v));
 
-  const chooser = (u, date) => {
+  const choicesFor = (date) => {
     const sameDay = free.filter((v) => v.recordedAt && ukDate(v.recordedAt) === date);
-    const choices = sameDay.length ? sameDay : free;
+    return sameDay.length ? sameDay : free;
+  };
+  const chooser = (u, date, placeholder = 'Choose video…') => {
+    const choices = choicesFor(date);
     if (!choices.length) return h('span', { class: 'muted small' }, 'No video yet');
     return h('select', {
       class: 'video-chooser',
       'aria-label': `Choose a video for the ${unitName(u)}`,
       onchange: (e) => e.target.value && link(u, [Number(e.target.value)]),
-    }, h('option', { value: '' }, 'Choose video…'), choices.map((v) => h('option', { value: v.id }, videoLabel(v))));
+    }, h('option', { value: '' }, placeholder), choices.map((v) => h('option', { value: v.id }, videoLabel(v))));
   };
 
   const linkedCell = (u) => {
@@ -728,6 +735,11 @@ async function renderTournament(id, notice = null, who = null) {
     // One video for a whole match of 2 or more games: Split opens it on the Tools page, to cut it into game videos.
     const split = !u.parent && (u.games?.length ?? 0) >= 2 && v && !v.missing
       ? h('a', { class: 'btn small', href: `#/tools?split=${v.id}`, title: `This video holds all ${u.games.length} games: cut it into one video per game on the Tools page. Part 1 is linked to Game 1, part 2 to Game 2, and the original goes to the Recycle Bin.` }, icon('scissors', 13), 'Split')
+      : null;
+    // The same match may have been filmed a game at a time: another video makes this one Game 1's.
+    const addGame = !u.parent && (u.games?.length ?? 0) >= 2 && choicesFor(u.date).length
+      ? h('div', { class: 'add-game', title: 'Filmed a game at a time? Choose Game 2’s video: the one above then becomes Game 1’s, and any further game gets its own place.' },
+        chooser({ parent: u, game: 2 }, u.date, 'Add Game 2 video…'))
       : null;
     // The video (name, length) with Open editor and Unlink under it, as one block at the right: both act on
     // this video. Its next steps (Render, Upload) sit after its status labels instead (stepsOf).
@@ -740,7 +752,8 @@ async function renderTournament(id, notice = null, who = null) {
           h('span', { class: 'video-buttons' },
             h('a', { class: 'btn primary small', href: `#/m/${u.id}` }, icon('play', 13), 'Open editor'),
             split,
-            h('button', { class: 'small ghost unlink-video', title: `Unlink this ${unitName(u)}’s video`, onclick: () => link(u, []) }, 'Unlink')))));
+            h('button', { class: 'small ghost unlink-video', title: `Unlink this ${unitName(u)}’s video`, onclick: () => link(u, []) }, 'Unlink'))),
+        addGame));
   };
 
   // ---- each video's next steps, one row each with its progress beside it: Render (once every rally has a

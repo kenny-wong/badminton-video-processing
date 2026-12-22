@@ -435,6 +435,7 @@ button.tournament-metric[aria-pressed="true"] { background: var(--accent-soft); 
 .video-file { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .video-file > .video-name { overflow: hidden; text-overflow: ellipsis; }
 .video-file > .video-length { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.video-link .add-game { width: 100%; max-width: 260px; }
 .video-actions { gap: 8px; }
 .video-actions .video-buttons { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .video-actions .unlink-video { color: var(--muted); padding-left: 5px; padding-right: 5px; }
