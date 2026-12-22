@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.3.2', date: '2026-12-22', notes: [
+    'A match with a video on the whole match and two or more games now has “Add Game 2 video” under it: the first video becomes Game 1’s, and each game has its own place.',
+  ] },
   { version: '2.3.1', date: '2026-12-22', notes: [
     'Shires League matches that badminfo doesn’t list for a player are now found on Badminton England’s own league page. Get latest tournaments brings in every one your starred players played.',
     'A Shires League team match can also be imported by pasting its Badminton England link in the Import box.',

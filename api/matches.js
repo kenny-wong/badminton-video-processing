@@ -41,7 +41,7 @@ import { notSetUp, toolsFolder } from '../lib/analysis.js';
 import { voiceRemover } from '../lib/voices.js';
 import { renderClip } from '../lib/clip.js';
 import { youtubeId, youtubeUrl } from '../lib/links.js';
-import { followEnds, gameRow, hasTagging, linkVideo, moveTagging, rallyCount, strandedTagging, unlinkByHand } from '../lib/tagging.js';
+import { followEnds, gameRow, hasTagging, linkVideo, moveTagging, rallyCount, strandedTagging, unlinkByHand, wholeToGameOne } from '../lib/tagging.js';
 import { teamName } from '../public/shared/names.js';
 import { cleanComment } from '../lib/naming.js';
 import { favouriteMatcher, favourites } from '../lib/favourites.js';
@@ -235,8 +235,19 @@ export async function linkGameVideos({ request, params, app }) {
   const parent = load(app, params);
   const game = idParam(params.game);
   if (!parent || parent.match.game || !game || game > 5) return fail(404, 'notFound', 'No such match or game');
+  // A video on the whole match, and now another for a later game: the first one was Game 1's.
+  let movedToGame1 = false;
+  if (game >= 2 && parent.videos.length) {
+    const [other, ...more] = (await readJson(request.clone()))?.videoIds ?? [];
+    if (!more.length && !parent.videos.some((v) => v.id === other) && app.db.prepare('SELECT 1 FROM videos WHERE id = ?').get(other ?? 0)) {
+      const why = wholeToGameOne(app.db, parent.match.id);
+      if (why) return fail(409, 'wholeVideo', why);
+      movedToGame1 = true;
+    }
+  }
   const id = gameRow(app.db, parent.match.id, game);
-  return linkVideos({ request, params: { id: String(id) }, app });
+  const res = await linkVideos({ request, params: { id: String(id) }, app });
+  return movedToGame1 && res.ok ? json({ ...(await res.json()), movedToGame1 }) : res;
 }
 
 export function track({ params, app }) {

@@ -208,3 +208,36 @@ test('linking a video to one game gives that game its own row and status', async
     server.close();
   }
 });
+
+test('a second game’s video moves the one on the whole match to Game 1', async () => {
+  const app = { db: openDb(), port: 0 };
+  const server = createApp(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  app.port = server.address().port;
+  const base = `http://127.0.0.1:${app.port}`;
+  const call = async (path, method = 'GET', body) => {
+    const res = await fetch(base + path, { method, headers: { Origin: base }, body: body && JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    saveTournament(app.db, fetched());
+    const m = app.db.prepare("SELECT id FROM matches WHERE draw = 'OS U15 - Group B'").get().id; // 19-21 21-15 12-21
+    app.db.prepare(`INSERT INTO videos (path, size, modified_at, recorded_at, duration) VALUES ('C:/v/1.mp4', 1, 'x', '2026-10-24T08:05:00Z', 600), ('C:/v/2.mp4', 1, 'x', '2026-10-24T08:20:00Z', 600)`).run();
+    const linked = () => app.db.prepare('SELECT m.game FROM videos v JOIN matches m ON m.id = v.match_id ORDER BY v.id').all().map((r) => r.game);
+    await call(`/api/matches/${m}/videos`, 'PUT', { videoIds: [1] });
+    // Tagged into game 2: it really is the whole match, so it isn't moved.
+    await call(`/api/matches/${m}`, 'PUT', { rallies: [...gameRallies('b', 19), { start: 900, end: 905, winner: 'a' }] });
+    const refused = await call(`/api/matches/${m}/games/2/videos`, 'PUT', { videoIds: [2] });
+    assert.deepEqual([refused.status, refused.body.error.code ?? refused.body.error], [409, 'wholeVideo']);
+    assert.deepEqual(linked(), [0]);
+    // Tagged within game 1: it moves there with its tagging.
+    await call(`/api/matches/${m}`, 'PUT', { rallies: gameRallies('b', 19) });
+    const added = await call(`/api/matches/${m}/games/2/videos`, 'PUT', { videoIds: [2] });
+    assert.deepEqual([added.status, added.body.movedToGame1], [200, true]);
+    assert.deepEqual(linked(), [1, 2]);
+    const rallies = () => app.db.prepare('SELECT game, json_array_length(rallies) AS n FROM matches WHERE id = ? OR parent_id = ? ORDER BY game').all(m, m).map((r) => r.n);
+    assert.deepEqual(rallies(), [0, 40, 0]);
+  } finally {
+    server.close();
+  }
+});
