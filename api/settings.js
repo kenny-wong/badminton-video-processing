@@ -2,6 +2,7 @@
 // POST /api/restart { force? }: restarts the server (409 while jobs run, unless force).
 // POST /api/update/install { force? }: installs the new version waiting in the updates folder and
 //   reopens the app (409 while jobs run, unless force; 404 when there's none). See lib/app-update.js.
+// POST /api/update/check: looks for a new version now.
 // GET /api/settings: the settings, the app version, whether FFmpeg was found, and a
 //   frame of the latest linked video for the scoreboard preview.
 // PUT /api/settings: saves them.
@@ -30,6 +31,14 @@ export const versionRoute = ({ app } = {}) => {
   const ready = app?.update?.ready();
   return json({ version, boot: BOOT, startedAt: STARTED, dev: process.env.BADMINTON_VIDEO_DEV === '1', update: ready ? { version: ready.version, notes: ready.notes } : null });
 };
+
+// POST /api/update/check: looks in the updates folder now instead of waiting for the minute's check.
+// { version, supported, update }: supported false = not the installed app (a development copy never updates).
+export async function checkUpdate({ app }) {
+  if (!app?.update) return json({ version, supported: false, update: null });
+  const ready = await app.update.check?.() ?? app.update.ready();
+  return json({ version, supported: true, update: ready ? { version: ready.version, notes: ready.notes } : null });
+}
 
 export async function installUpdate({ request, app }) {
   const body = (await readJson(request)) ?? {};

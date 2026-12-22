@@ -100,6 +100,7 @@ async function start() {
   const updates = app.isPackaged || process.env.BADMINTON_VIDEO_UPDATES ? updatesFolder() : null;
   const update = updates && {
     ready: () => updater?.ready() ?? null,
+    check: async () => (await updater?.check()) ?? null,
     install: (options) => updater.install(options),
     quit: () => {
       quitting = true;

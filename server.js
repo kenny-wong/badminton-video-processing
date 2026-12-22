@@ -45,6 +45,7 @@ const ROUTES = [
   ['GET', '/api/version', settings.versionRoute],
   ['POST', '/api/restart', settings.restart],
   ['POST', '/api/update/install', settings.installUpdate],
+  ['POST', '/api/update/check', settings.checkUpdate],
   ['GET', '/api/settings', settings.onRequestGet],
   ['PUT', '/api/settings', settings.onRequestPut],
   ['PUT', '/api/settings/logo', settings.putLogo],
