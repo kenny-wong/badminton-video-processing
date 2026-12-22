@@ -141,19 +141,20 @@ function writeFold(key, open) {
   } catch { /* storage blocked: the cards start closed next time */ }
 }
 
+// The keys used all the time come first, each with a short form for the strip under an expanded video.
 const KEYS = [
+  ['S', 'rally starts now', 'rally starts'],
+  ['A / B', 'rally ends now, won by A / B (no S: it began the Settings gap after the last one)', 'rally ends, A / B won'],
+  ['↑ / ↓', 'previous / next rally', 'previous / next rally'],
+  ['← / →', 'back / forward 2 s (Shift: 10 s)', 'back / forward 2 s'],
+  ['Q / E', 'move the start / end of the rally at the playhead (or the selected one) to now', 'move start / end here'],
+  ['H', 'toggle ★ favourite while a rally is running, or for the selected / just-played rally', '★ favourite'],
   ['Space', 'play / pause'],
-  ['S', 'rally starts now'],
-  ['A / B', 'rally ends now, won by A / B (no S: it began the Settings gap after the last one)'],
   ['Shift+A / Shift+B', 'mark the winner and ★ favourite together'],
   ['L', 'let (replayed, no point)'],
-  ['↑ / ↓', 'previous / next rally (from the playhead when it has moved away from the selected rally)'],
-  ['← / →', 'back / on 2 s (Shift: 10 s)'],
-  [', / .', 'one frame back / on'],
+  [', / .', 'one frame back / forward'],
   ['[ / ]', 'slower / faster'],
-  ['Q / E', 'move the start / end of the rally at the playhead (or the selected one) to now'],
   ['M / F', 'match starts / finishes here'],
-  ['H', 'toggle ★ favourite while a rally is running, or for the selected / just-played rally'],
   ['Delete', 'remove selected rally'],
   ['Ctrl+Z', 'undo'],
   ['V', 'expand the video / back to the normal size'],
@@ -161,7 +162,11 @@ const KEYS = [
   ['?', 'this list of keys'],
 ];
 /** The keys as shown, with the gap from Settings filled in. */
-const keyList = (gap = RALLY_GAP) => KEYS.map(([k, t]) => h('div', {}, h('kbd', {}, k), ' ', t.replace('the Settings gap', `${gap} s`)));
+const keyList = (gap = RALLY_GAP) => KEYS.map(([k, t, short]) => h('div', { class: short ? 'usual' : null }, h('kbd', {}, k), ' ', t.replace('the Settings gap', `${gap} s`)));
+/** The usual keys on one line, shown under the timeline while the video is expanded. */
+const usualKeys = () => h('div', { class: 'keys-usual', 'aria-label': 'Usual keys' },
+  KEYS.filter((k) => k[2]).map(([k, t, short]) => h('span', { title: t.replace(' (no S: it began the Settings gap after the last one)', '') }, h('kbd', {}, k), ' ', short)),
+  h('span', { class: 'muted' }, h('kbd', {}, '?'), ' all keys'));
 
 export async function renderEditor(main, id, { runJob, errorNotice, progressBar }) {
   let data = await api(`/api/matches/${id}`);
@@ -1175,17 +1180,31 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     return rallies.indexOf(r);
   }
 
+  // Rallies that overlap (an S pressed inside another rally, say) would hide each other on the timeline,
+  // as two bars of one colour look like one: the earlier is drawn in the top half, the later in the bottom.
+  function overlapping(i) {
+    const r = rallies[i];
+    return rallies.flatMap((o, k) => (k !== i && o.start < r.end && r.start < o.end ? [k] : []));
+  }
+  const overlapText = (i) => {
+    const with_ = overlapping(i);
+    return with_.length ? ` · overlaps rally ${with_.map((k) => k + 1).join(', ')}` : '';
+  };
   function drawTimeline() {
     const d = duration();
     const shade = (from, to) => h('div', { class: 'out', style: { left: `${pct(from)}%`, width: `${((to - from) / span()) * 100}%` } });
     fill(timeline,
       matchStart ? shade(0, matchStart) : null,
       matchEnd ? shade(matchEnd, d) : null,
-      rallies.map((r, i) => h('div', {
-      class: `r ${r.winner ?? 'none'}${i === sel ? ' sel' : ''}${r.fav ? ' fav' : ''}`,
-      style: { left: `${pct(r.start)}%`, width: `${((r.end - r.start) / span()) * 100}%` },
-      title: `Rally ${i + 1}${r.fav ? ' ★' : ''}`,
-    })), playhead);
+      rallies.map((r, i) => {
+        const others = overlapping(i);
+        const lane = !others.length ? '' : others.some((k) => k < i) ? ' lower' : ' upper';
+        return h('div', {
+          class: `r ${r.winner ?? 'none'}${i === sel ? ' sel' : ''}${r.fav ? ' fav' : ''}${lane}`,
+          style: { left: `${pct(r.start)}%`, width: `${((r.end - r.start) / span()) * 100}%` },
+          title: `Rally ${i + 1}${r.fav ? ' ★' : ''}${overlapText(i)}`,
+        });
+      }), playhead);
     drawBounds();
     drawScores();
   }
@@ -1972,7 +1991,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
           sel = kept ? rallies.indexOf(kept) : -1;
           changed();
           const after = steps[i]?.after;
-          say(`Rally ${i + 1}: ${w === 'let' ? 'let' : `${w.toUpperCase()} wins`}${after ? ` · ${after.points.join('-')}` : ''}${r.fav ? ' · ★ favourite' : ''}`);
+          say(`Rally ${i + 1}: ${w === 'let' ? 'let' : `${w.toUpperCase()} wins`}${after ? ` · ${after.points.join('-')}` : ''}${r.fav ? ' · ★ favourite' : ''}${overlapText(i)}`);
         } else if (atSelected()) {
           setWinner(sel, w, { favourite });
         } else {
@@ -1991,7 +2010,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
             sel = kept ? rallies.indexOf(kept) : -1;
             changed();
             const after = steps[k]?.after;
-            say(`Rally ${k + 1}: ${w === 'let' ? 'let' : `${w.toUpperCase()} wins`}${after ? ` · ${after.points.join('-')}` : ''}${r.fav ? ' · ★ favourite' : ''}`);
+            say(`Rally ${k + 1}: ${w === 'let' ? 'let' : `${w.toUpperCase()} wins`}${after ? ` · ${after.points.join('-')}` : ''}${r.fav ? ' · ★ favourite' : ''}${overlapText(k)}`);
           }
         }
         break;
@@ -2015,7 +2034,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
         else r.end = Math.max(now(), r.start + 0.5);
         sel = sortKeep(r);
         changed();
-        say(`Rally ${sel + 1}: ${key === 'q' ? 'start' : 'end'} moved to ${clock(key === 'q' ? r.start : r.end)}`);
+        say(`Rally ${sel + 1}: ${key === 'q' ? 'start' : 'end'} moved to ${clock(key === 'q' ? r.start : r.end)}${overlapText(sel)}`);
         break;
       }
       case 'Delete': case 'Backspace':
@@ -2154,6 +2173,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
         scrubRow,
         frames,
         timeline,
+        usualKeys(),
         wave,
         scoreStrip,
         h('div', { class: 'legend' },
