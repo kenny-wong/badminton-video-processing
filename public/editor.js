@@ -155,7 +155,7 @@ const KEYS = [
   [', / .', 'one frame back / forward'],
   ['[ / ]', 'slower / faster'],
   ['M / F', 'match starts / finishes here'],
-  ['Delete', 'remove selected rally'],
+  ['Delete', 'remove the rally at the playhead (or the selected one)'],
   ['Ctrl+Z', 'undo'],
   ['V', 'expand the video / back to the normal size'],
   ['+ / − / 0', 'zoom the timeline in / out / to the whole video (or the mouse wheel; Shift+wheel moves along)'],
@@ -1904,6 +1904,17 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     return rallyAtOrBefore(t);
   }
 
+  // Delete: the selected rally while the playhead is at it; else the rally the playhead is inside (inside two
+  // overlapping ones, the one that started later, the inner bar), else one that ended in the last 1.5 s. -1 = none.
+  function deleteTarget(t = video.currentTime) {
+    if (atSelected(t)) return sel;
+    let found = -1;
+    rallies.forEach((r, i) => { if (t >= r.start && t <= r.end && (found < 0 || r.start >= rallies[found].start)) found = i; });
+    if (found >= 0) return found;
+    rallies.forEach((r, i) => { if (t > r.end && t <= r.end + 1.5) found = i; });
+    return found;
+  }
+
   // ↑ / ↓: the rally before / after the selected one while at it, else the one before / after the playhead
   // (↑ from inside a rally goes to its start).
   function stepRally(dir) {
@@ -2037,15 +2048,17 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
         say(`Rally ${sel + 1}: ${key === 'q' ? 'start' : 'end'} moved to ${clock(key === 'q' ? r.start : r.end)}${overlapText(sel)}`);
         break;
       }
-      case 'Delete': case 'Backspace':
-        if (sel >= 0) {
-          remember();
-          rallies.splice(sel, 1);
-          sel = Math.min(sel, rallies.length - 1);
-          changed();
-          say('Rally removed');
-        }
+      case 'Delete': case 'Backspace': {
+        const i = deleteTarget();
+        if (i < 0) { say('No rally here: play into one (or select it) and press Delete'); break; }
+        remember();
+        const kept = i === sel ? null : rallies[sel] ?? null; // another selected rally stays selected
+        rallies.splice(i, 1);
+        sel = kept ? rallies.indexOf(kept) : i === sel ? Math.min(i, rallies.length - 1) : -1;
+        changed();
+        say(`Rally ${i + 1} removed`);
         break;
+      }
       default: return;
     }
     e.preventDefault();

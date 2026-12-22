@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.2.6', date: '2026-12-22', notes: [
+    'Delete works like Q and E: it removes the rally the playhead is in, without selecting it first (or one that ended a moment ago). Where two rallies overlap, it removes the inner one, the one that started later.',
+  ] },
   { version: '2.2.5', date: '2026-12-22', notes: [
     'Keyboard shortcuts list the ones used all the time first: S, A / B, ↑ / ↓, ← / →, Q / E and H.',
     'With the video expanded, those keys sit on one line under the timeline, and the video is sized so they fit on the screen without scrolling.',
