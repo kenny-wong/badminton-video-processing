@@ -1,6 +1,11 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.2.5', date: '2026-12-22', notes: [
+    'Keyboard shortcuts list the ones used all the time first: S, A / B, ↑ / ↓, ← / →, Q / E and H.',
+    'With the video expanded, those keys sit on one line under the timeline, and the video is sized so they fit on the screen without scrolling.',
+    'Rallies that overlap each other show as two half-height bars edged in red on the timeline, instead of looking like one rally, and the message after Q, E, A or B says which rally one overlaps.',
+  ] },
   { version: '2.2.4', date: '2026-12-22', notes: [
     'Check for updates, at the top right beside the theme button: looks for a new version straight away instead of within the next minute or so. A version found shows Restart now again, even after Later; otherwise the button says the app is up to date.',
   ] },
