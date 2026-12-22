@@ -311,6 +311,7 @@ a.pill:hover { filter: brightness(0.95); }
 .tournament-list a.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--accent); }
 .tournament-list h3 { margin: 0 0 4px; font-size: var(--fs-lg); }
 .tournament-list h3 .pill { margin-left: 8px; vertical-align: middle; }
+.pill.league { background: var(--tag-auto-bg); color: var(--tag-auto); }
 /* Tournaments grouped under each favourite player */
 .player-group + .player-group { margin-top: 22px; }
 .group-title { display: flex; align-items: baseline; gap: 6px; margin: 0 0 10px; font-size: var(--fs-md); }

@@ -30,6 +30,8 @@ On **Tournaments**, paste the tournament's link from **badminfo** or **Badminton
 
 Or click **Get latest tournaments**: it brings in every tournament the players on your Players list (those with a badminfo link) have entered since the last fetch, upcoming ones included, and updates results still missing.
 
+**Shires League** matches come in the same way (also from a player's **Import tournaments**): each team match is an entry of its own, tagged **Shire**, with every rubber. Badminton England gives one start time for the whole team match, so drag its videos onto their rubbers.
+
 Not on those sites? Type a name and click **Make tournament**, then add the matches yourself.
 
 The **To do** list shows what's left: videos to tag, to render and to upload.

@@ -2,7 +2,7 @@
 // tournament's videos (#/videos/<id>): its folder, scanning it, and the match
 // each video shows.
 
-import { h, fill, when, day, megabytes } from './dom.js';
+import { h, fill, when, day, megabytes, leaguePill } from './dom.js';
 import { api } from './api.js';
 import { icon } from './icons.js';
 import { backLinks } from './nav.js';
@@ -56,7 +56,7 @@ export async function renderVideos(main, { pageHead, refresh, errorNotice }) {
     const free = list.filter((v) => !v.matchId && !v.missing).length;
     return h('li', {}, h('a', { class: 'video-tournament', href: `#/videos/${t.id}`, title: t.folder ?? 'Choose its video folder' },
       h('span', { class: 'vt-day' }, dates(t)),
-      h('span', { class: 'vt-name' }, t.name),
+      h('span', { class: 'vt-name' }, t.name, t.league ? [' ', leaguePill(t.league)] : null),
       h('span', { class: `vt-folder${t.folder ? '' : ' muted'}` }, icon('folder', 15), h('span', {}, t.folder ?? 'No folder chosen')),
       h('span', { class: 'vt-count' }, list.length ? plural(list.length, 'video') : '—'),
       h('span', { class: 'vt-state' },

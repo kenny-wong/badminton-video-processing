@@ -204,7 +204,8 @@ export function checkResult(games, official) {
 
 /**
  * A best guess at the format from the official games: 15 or 11 points when a
- * game ended there by two or more, a single game when a finished match had one.
+ * game ended there by two or more, no setting when one ended 21-20 (the Shires
+ * League plays 20-all to the next point), a single game when a finished match had one.
  */
 export function inferFormat(official, finished = false) {
   const games = Array.isArray(official) ? official.filter((g) => Array.isArray(g) && g.length === 2) : [];
@@ -212,7 +213,8 @@ export function inferFormat(official, finished = false) {
   for (const p of [15, 11]) {
     if (games.some(([x, y]) => Math.max(x, y) === p && Math.abs(x - y) >= 2)) points = p;
   }
-  return { points, setting: true, bestOf: finished && games.length === 1 ? 1 : 3 };
+  const sudden = points === 21 && games.some(([x, y]) => Math.max(x, y) === 21 && Math.abs(x - y) === 1);
+  return { points, setting: !sudden, bestOf: finished && games.length === 1 ? 1 : 3 };
 }
 
 /**

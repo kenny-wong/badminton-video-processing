@@ -10,7 +10,7 @@
 //   #/releases    release notes, from the header's version (releases-page.js)
 //   #/settings    folders, cutting, scoreboard, output
 
-import { h, fill, when, day, megabytes, ukDate, gamesView, openButtons, resultPill } from './dom.js';
+import { h, fill, when, day, megabytes, ukDate, gamesView, openButtons, resultPill, leaguePill } from './dom.js';
 import { api, waitJob } from './api.js';
 import { analysisPanel } from './analysis-panel.js';
 import { plannerPanel } from './planner-panel.js';
@@ -36,6 +36,7 @@ import { correctedTitle, openScoreDialog } from './score-dialog.js';
 import { doubtNotice } from './link-doubts.js';
 import { courtDisplay } from './shared/venues.js';
 import { latestHint, latestSummary } from './shared/latest-fetch.js';
+import { beUrl } from './shared/league.js';
 import { updatedSince, versionAdvice } from './shared/version.js';
 import { backLinks, pageShown } from './nav.js';
 import { readPrefs as readUploadPrefs } from './youtube-panel.js';
@@ -468,7 +469,7 @@ async function renderHome() {
     const done = Boolean(t.completedAt);
     const open = !done && unfinished(s);
     return h('a', { class: `card${open ? ' unfinished' : ''}${done ? ' complete' : ''}`, href: f ? `#/t/${t.id}?who=${f.key}` : `#/t/${t.id}`, title: open ? 'Not finished: the yellow sections still have something to film, render or upload' : null },
-      h('h3', {}, t.name, t.kind === 'custom' ? h('span', { class: 'pill', title: 'Made by hand' }, 'Custom') : null),
+      h('h3', {}, t.name, t.kind === 'custom' ? h('span', { class: 'pill', title: 'Made by hand' }, 'Custom') : null, leaguePill(t.league)),
       h('div', { class: 'muted small' }, t.start === t.end || !t.end ? day(t.start) : `${day(t.start)} – ${day(t.end)}`),
       f ? h('div', { class: 'small' }, h('span', { class: 'pill ok' }, '★ ', f.tournaments[t.id]
         ? `${firstName(f)}: ${f.tournaments[t.id]} match${f.tournaments[t.id] === 1 ? '' : 'es'}` : `${firstName(f)} entered, no matches yet`)) : null,
@@ -1436,7 +1437,7 @@ async function renderTournament(id, notice = null, who = null) {
         !custom && courts.venues.length && courts.venues.length <= 3 ? [courts.venues.join(' · '), ' · '] : null,
         custom
           ? [h('span', { class: 'pill' }, 'Custom tournament'), tournament.venue ? ` · ${tournament.venue}` : null]
-          : h('a', { href: `https://be.tournamentsoftware.com/tournament/${tournament.beId}`, target: '_blank', rel: 'noopener' }, 'Badminton England ↗'),
+          : [leaguePill(tournament.league), tournament.league ? ' ' : null, h('a', { href: beUrl(tournament), target: '_blank', rel: 'noopener' }, 'Badminton England ↗')],
         tournament.badminfoId ? [' · ', h('a', { href: `https://badminfo.com/Tournament/${tournament.badminfoId}`, target: '_blank', rel: 'noopener' }, 'badminfo ↗')] : null,
         tournament.completedAt ? [' · ', h('span', { class: 'pill ok' }, '✓ Complete')] : null],
       h('a', { class: 'btn', href: `#/videos/${id}`, title: tournament.videoFolder ? `Its video folder: ${tournament.videoFolder}` : 'Choose its video folder, scan it and link the videos' }, icon('folder', 16), 'Videos'),
@@ -1470,6 +1471,7 @@ async function renderTournament(id, notice = null, who = null) {
     custom?.el,
     doubtNotice(id, data.doubts),
     overview,
+    tournament.league && videos.some((v) => !v.matchId) ? h('p', { class: 'muted small' }, 'Badminton England gives one start time for the whole team match, so videos aren’t matched to its rubbers by time: drag each onto its match.') : null,
     suggestions.length ? h('div', { class: 'notice info row spread' },
       h('span', {}, `${suggestions.length === 1 ? 'One video has a suggested match' : `${suggestions.length} videos have suggested matches`}, going by when they were recorded (one video per match, or per game when a match was filmed game by game). Check, then link.`), linkAll) : null,
     !videos.length ? h('div', { class: 'notice warn' }, 'No videos yet. ', h('a', { href: `#/videos/${id}` }, 'Choose this tournament’s video folder'), '.') : null,
