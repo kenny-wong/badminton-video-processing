@@ -1,5 +1,6 @@
 // Tiny DOM helpers for the views.
 
+import { LEAGUE_TAG } from './shared/league.js';
 import { RESULT_LABELS } from './shared/players.js';
 
 /**
@@ -77,4 +78,7 @@ export function openButtons(units, { small = true } = {}) {
 }
 
 /** The pill for resultLabel(): gold Upset, outlined Close, grey Favourite won. */
+/** The tag of a league entry ("Shire"), or null for a tournament. */
+export const leaguePill = (league) => (LEAGUE_TAG[league] ? h('span', { class: 'pill league', title: LEAGUE_TAG[league].title }, LEAGUE_TAG[league].text) : null);
+
 export const resultPill = (kind) => h('span', { class: `pill result-${kind}`, title: RESULT_LABELS[kind].title }, RESULT_LABELS[kind].text);

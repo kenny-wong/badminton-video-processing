@@ -16,6 +16,7 @@
 
 import { fail, idParam, json, readJson, serverError } from '../lib/http.js';
 import { fetchTournament, saveTournament } from '../lib/tournaments.js';
+import { fetchShires } from '../lib/shires.js';
 import { matchFromRow, nowIso, tournamentFromRow, videoFromRow } from '../lib/db.js';
 import { readSettings } from '../lib/settings.js';
 import { freeVideos, showDoubts, suggestLinks } from '../lib/tournament-videos.js';
@@ -59,9 +60,9 @@ export function latest({ app }) {
   return json(jobView(job), 202);
 }
 
-async function importLink(app, link) {
+async function importLink(app, link, read = () => fetchTournament(link)) {
   try {
-    const t = await fetchTournament(link);
+    const t = await read();
     const id = saveTournament(app.db, t);
     // The favourites' profiles (for win chances) are read in the background; the page doesn't wait.
     const entered = new Set((t.players ?? []).map((p) => p.id));
@@ -86,6 +87,7 @@ export function refresh({ params, app }) {
   const t = id && app.db.prepare('SELECT * FROM tournaments WHERE id = ?').get(id);
   if (!t) return fail(404, 'notFound', 'No such tournament');
   if (t.kind === 'custom') return fail(400, 'custom', 'A custom tournament has nothing to update from: edit it on its page');
+  if (t.league) return importLink(app, null, () => fetchShires(t.be_id)); // players already tied stay tied
   return importLink(app, t.badminfo_id ? `https://badminfo.com/Tournament/${t.badminfo_id}` : beTournamentUrl(t.be_id));
 }
 

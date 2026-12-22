@@ -26,8 +26,8 @@ export async function onRequestGet({ app }) {
   const theirs = new Set(Object.values(favouriteTournaments(app.db, favs)).flatMap((ids) => Object.keys(ids).map(Number)));
   return json({
     favourites: favs.length,
-    tournaments: app.db.prepare('SELECT id, name, start_date, end_date, video_folder, videos_scanned_at FROM tournaments ORDER BY start_date DESC, id DESC').all()
-      .map((t) => ({ id: t.id, name: t.name, start: t.start_date, end: t.end_date, folder: t.video_folder, scannedAt: t.videos_scanned_at, mine: theirs.has(t.id) })),
+    tournaments: app.db.prepare('SELECT id, name, league, start_date, end_date, video_folder, videos_scanned_at FROM tournaments ORDER BY start_date DESC, id DESC').all()
+      .map((t) => ({ id: t.id, name: t.name, league: t.league, start: t.start_date, end: t.end_date, folder: t.video_folder, scannedAt: t.videos_scanned_at, mine: theirs.has(t.id) })),
     videos: rows.map((r) => ({
       ...videoFromRow(r),
       tournamentId: r.tournament_id ?? folderOwner(folders, r.path),

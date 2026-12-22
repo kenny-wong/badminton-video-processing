@@ -1,6 +1,11 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.3.0', date: '2026-12-22', notes: [
+    'Shires League matches are imported: Get latest tournaments and a player’s Import tournaments bring in each team match they played, with all its rubbers, tagged “Shire”. The first time, Get latest tournaments also brings in your starred players’ earlier ones.',
+    'Videos of a Shires match are linked by dragging them onto the rubber: Badminton England gives only one start time for the whole team match.',
+    'A game that ended 21-20 (no setting, as in the Shires League) no longer shows its tagging as Score ≠.',
+  ] },
   { version: '2.2.6', date: '2026-12-22', notes: [
     'Delete works like Q and E: it removes the rally the playhead is in, without selecting it first (or one that ended a moment ago). Where two rallies overlap, it removes the inner one, the one that started later.',
   ] },
