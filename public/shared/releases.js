@@ -1,6 +1,10 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.3.1', date: '2026-12-22', notes: [
+    'Shires League matches that badminfo doesn’t list for a player are now found on Badminton England’s own league page. Get latest tournaments brings in every one your starred players played.',
+    'A Shires League team match can also be imported by pasting its Badminton England link in the Import box.',
+  ] },
   { version: '2.3.0', date: '2026-12-22', notes: [
     'Shires League matches are imported: Get latest tournaments and a player’s Import tournaments bring in each team match they played, with all its rubbers, tagged “Shire”. The first time, Get latest tournaments also brings in your starred players’ earlier ones.',
     'Videos of a Shires match are linked by dragging them onto the rubber: Badminton England gives only one start time for the whole team match.',
