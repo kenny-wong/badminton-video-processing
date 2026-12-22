@@ -816,6 +816,11 @@ a.plain:hover { color: var(--accent); text-decoration: underline; }
 .jobs-link:hover { background: rgb(255 255 255 / 20%); }
 .theme-btn { background: transparent; border-color: rgb(255 255 255 / 20%); color: var(--head-muted); min-height: 30px; padding: 2px 10px; font-size: var(--fs-sm); box-shadow: none; }
 .theme-btn:hover { background: rgb(255 255 255 / 8%); color: var(--head-text); border-color: rgb(255 255 255 / 35%); }
+/* Check for updates: the theme button's look, with an icon; the words go on narrow windows. */
+.update-check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.update-check[aria-busy="true"] svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) { .update-check .update-check-text { display: none; } }
 .progress.waiting > span { width: 100% !important; background: repeating-linear-gradient(135deg, var(--surface-3) 0 8px, var(--border-strong) 8px 16px); animation: slide 1s linear infinite; background-size: 22px 22px; }
 @keyframes slide { to { background-position: 22px 0; } }
 dialog.keys-dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 18px 22px; width: min(860px, calc(100vw - 32px)); box-shadow: var(--shadow-lg); }

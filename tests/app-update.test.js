@@ -130,3 +130,23 @@ test('the page hears of a ready version from /api/version and installs it with P
   await new Promise((done) => setTimeout(done, 400));
   assert.deepEqual(calls, [['install', { reopen: true }], ['quit']]);
 });
+
+test('POST /api/update/check looks for a new version now', async () => {
+  const { checkUpdate } = await import('../api/settings.js');
+  let found = null;
+  let checks = 0;
+  const app = { update: {
+    ready: () => found,
+    check: async () => { checks += 1; return found; },
+  } };
+  const none = await checkUpdate({ app }).then((r) => r.json());
+  assert.equal(none.supported, true);
+  assert.equal(none.update, null);
+  found = { version: '9.0.0', path: 'C:/hidden/setup.exe', notes: ['New.'] };
+  const ready = await checkUpdate({ app }).then((r) => r.json());
+  assert.deepEqual(ready.update, { version: '9.0.0', notes: ['New.'] }); // never the installer's path
+  assert.equal(checks, 2);
+  const dev = await checkUpdate({ app: {} }).then((r) => r.json());
+  assert.equal(dev.supported, false);
+  assert.equal(dev.update, null);
+});

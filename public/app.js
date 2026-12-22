@@ -233,6 +233,45 @@ async function restartServer(button, oldBoot) {
   fill(banner, h('span', {}, 'The server didn’t come back. Close the app and start it again.'));
 }
 
+// Check for updates (header, beside the theme): looks for a new version now. One found shows the
+// Restart now banner, even after Later; otherwise the button says so for a few seconds.
+const updateBtn = document.getElementById('check-update');
+const UPDATE_LABEL = 'Check for updates';
+let updateSaidTimer = null;
+function drawUpdateBtn(text = UPDATE_LABEL, title = 'Look for a new version now') {
+  if (!updateBtn) return;
+  fill(updateBtn, icon('refresh', 15), h('span', { class: 'update-check-text' }, text));
+  updateBtn.title = text === UPDATE_LABEL ? title : `${text}. ${title}`;
+  updateBtn.setAttribute('aria-label', text);
+}
+drawUpdateBtn();
+updateBtn?.addEventListener('click', async () => {
+  if (updateBtn.getAttribute('aria-busy') === 'true') return;
+  clearTimeout(updateSaidTimer);
+  updateBtn.setAttribute('aria-busy', 'true');
+  drawUpdateBtn('Checking…');
+  let said;
+  try {
+    const [r] = await Promise.all([api('/api/update/check', { method: 'POST', body: {} }), new Promise((ok) => setTimeout(ok, 400))]);
+    if (r.update) {
+      updateLater = null;
+      const banner = document.querySelector('.version-banner');
+      if (banner?.dataset.kind === 'updated') delete banner.dataset.kind;
+      if (banner) showUpdate(banner, r.update);
+      said = [`Version ${r.update.version} is ready`, 'Restart now, in the bar under the header, installs it'];
+    } else if (!r.supported) {
+      said = ['Only the installed app updates', 'This is a development copy, which doesn’t update itself'];
+    } else {
+      said = [`Up to date (${r.version})`, 'No newer version is waiting'];
+    }
+  } catch (err) {
+    said = ['Couldn’t check', err.message];
+  }
+  updateBtn.removeAttribute('aria-busy');
+  drawUpdateBtn(...said);
+  updateSaidTimer = setTimeout(() => drawUpdateBtn(), 6000);
+});
+
 checkServerVersion();
 setInterval(checkServerVersion, 30000);
 window.addEventListener('focus', checkServerVersion);

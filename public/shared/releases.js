@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.2.4', date: '2026-12-22', notes: [
+    'Check for updates, at the top right beside the theme button: looks for a new version straight away instead of within the next minute or so. A version found shows Restart now again, even after Later; otherwise the button says the app is up to date.',
+  ] },
   { version: '2.2.3', date: '2026-12-22', notes: [
     'Q and E in the editor move the start / end of the rally the playhead is in, without clicking it first. Before, they only moved a selected rally and did nothing otherwise. Between rallies, Q pulls the next rally’s start back to now and E pushes the last rally’s end on to now.',
   ] },
