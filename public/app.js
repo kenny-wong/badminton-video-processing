@@ -37,6 +37,7 @@ import { doubtNotice } from './link-doubts.js';
 import { courtDisplay } from './shared/venues.js';
 import { latestHint, latestSummary } from './shared/latest-fetch.js';
 import { beUrl } from './shared/league.js';
+import { filterLabel, filterOptions, optionCounts, passesFilters, progressOf, readChoices } from './shared/tournament-filters.js';
 import { updatedSince, versionAdvice } from './shared/version.js';
 import { backLinks, pageShown } from './nav.js';
 import { readPrefs as readUploadPrefs } from './youtube-panel.js';
@@ -420,19 +421,57 @@ async function renderHome() {
 
   const setup = (!settings.videoFolders.length && !tournaments.some((t) => t.videoFolder)) || !favs.length;
 
-  // ---- tournaments: grouped under each favourite player (default), all of them, or one player's ----
+  // ---- tournaments: filtered by age group, grade and players (several of each), grouped under each player or not ----
   const listTitle = h('div', { class: 'section-title' });
   const list = h('div');
   const firstName = (f) => f.name.split(' ')[0];
   // The favourites playing in a tournament, in the Players list's order.
   const favsIn = (t) => favs.filter((f) => Object.hasOwn(f.tournaments, t.id));
-  const anyFavCount = tournaments.filter((t) => favsIn(t).length).length;
-  const playerSel = favs.length ? h('select', { 'aria-label': 'Whose tournaments', onchange: () => { writeHomePlayer(playerSel.value); drawList(); } },
-    h('option', { value: 'group' }, 'Grouped by player'),
-    h('option', { value: 'all' }, 'Every tournament'),
-    favs.length > 1 ? h('option', { value: 'favs' }, `★ All favourites (${anyFavCount})`) : null,
-    favs.map((f) => h('option', { value: String(f.key) }, `★ ${f.name} (${Object.keys(f.tournaments).length})`))) : null;
-  if (playerSel) playerSel.value = ['group', 'all', ...(favs.length > 1 ? ['favs'] : []), ...favs.map((f) => String(f.key))].includes(readHomePlayer()) ? readHomePlayer() : 'group';
+  // What the filters look at in each tournament.
+  const facets = new Map(tournaments.map((t) => [t, { ages: t.ages, grades: t.grades, players: favsIn(t).map((f) => f.key) }]));
+  const options = { ...filterOptions(tournaments), players: favs.map((f) => f.key) };
+  const chosen = readHomeFilters(options);
+  const changed = () => { writeHomeFilters(chosen); drawList(); };
+  const chip = (row, value, label) => {
+    const count = h('span', { class: 'n' });
+    const button = h('button', {
+      type: 'button', class: 'filter-chip',
+      onclick: () => {
+        chosen[row] = chosen[row].includes(value) ? chosen[row].filter((v) => v !== value) : [...chosen[row], value];
+        changed();
+      },
+    }, label, count);
+    return { row, value, button, count };
+  };
+  const chips = [
+    ...options.ages.map((v) => chip('ages', v, filterLabel(v))),
+    ...options.grades.map((v) => chip('grades', v, filterLabel(v))),
+    ...favs.map((f) => chip('players', f.key, `★ ${f.name}`)),
+  ];
+  const allCount = h('span', { class: 'n' });
+  const everyFav = () => favs.every((f) => chosen.players.includes(f.key));
+  const allFavs = favs.length > 1 ? h('button', { type: 'button', class: 'filter-chip', onclick: () => { chosen.players = everyFav() ? [] : [...options.players]; changed(); } }, '★ All favourites', allCount) : null;
+  const groupBox = h('input', { type: 'checkbox', checked: chosen.grouped, onchange: () => { chosen.grouped = groupBox.checked; changed(); } });
+  const clearFilters = () => { Object.assign(chosen, { ages: [], grades: [], players: [] }); nameFilter.value = ''; changed(); };
+  const clearBtn = h('button', { type: 'button', class: 'small ghost', onclick: () => { clearFilters(); nameFilter.focus(); } }, icon('close', 14), 'Clear filters');
+  const filterRow = (row, label, first = null) => {
+    const buttons = chips.filter((c) => c.row === row).map((c) => c.button);
+    return buttons.length ? h('div', { class: 'filter-row', role: 'group', 'aria-label': label }, h('span', { class: 'filter-label' }, label), h('div', { class: 'filter-chips' }, first, buttons)) : null;
+  };
+  const filtering = () => Boolean(nameFilter.value.trim() || chosen.ages.length || chosen.grades.length || chosen.players.length);
+  /** Each button's state, and how many tournaments it would show with the other rows' choices. */
+  const drawFilters = (named) => {
+    const list = named.map((t) => facets.get(t));
+    const counts = Object.fromEntries(['ages', 'grades', 'players'].map((row) => [row, optionCounts(list, chosen, row)]));
+    const show = (button, count, on, n) => {
+      button.setAttribute('aria-pressed', String(on));
+      button.classList.toggle('none', !n);
+      count.textContent = n;
+    };
+    for (const c of chips) show(c.button, c.count, chosen[c.row].includes(c.value), counts[c.row].get(c.value) ?? 0);
+    if (allFavs) show(allFavs, allCount, everyFav(), list.filter((t) => t.players.length && passesFilters(t, chosen, 'players')).length);
+    clearBtn.hidden = !filtering();
+  };
   // Progress for the card's player (or all favourites): a section not done yet is yellow, a card with one is outlined red.
   const noProgress = (t) => ({ total: t.matches, matches: 0, filmedMatches: 0, games: 0, filmedGames: 0, taggedGames: 0, videos: 0, rendered: 0, uploaded: 0 });
   const notDone = (n, d) => d > 0 && n < d;
@@ -440,8 +479,8 @@ async function renderHome() {
     || notDone(s.rendered, s.videos) || notDone(s.uploaded, s.rendered);
   // `urgent`: work only the user can do (tagging) stands out in red, not the usual yellow.
   const tile = (n, d, label, tip, check = true, urgent = false) => h('div', { class: `stat${check && notDone(n, d) ? (urgent ? ' todo urgent' : ' todo') : ''}`, title: tip }, h('b', {}, `${n}/${d}`), h('span', {}, label));
-  const progressTiles = (s, f, check) => h('div', { class: 'stats card-progress' },
-    tile(s.matches, s.total, 'Matches', `${f ? `${f.name}’s` : 'Your favourites’'} matches / all matches here`, false),
+  const progressTiles = (s, f, check, who) => h('div', { class: 'stats card-progress' },
+    tile(s.matches, s.total, 'Matches', `${f ? `${f.name}’s` : who ? `${who.map(firstName).join(' and ')}’s` : 'Your favourites’'} matches / all matches here`, false),
     tile(s.filmedMatches, s.matches, 'Filmed matches', 'Their matches where every game has a linked video (one for the whole match, or one per game) / their matches', check),
     tile(s.filmedGames, s.games, 'Filmed games', 'Games with a linked video / games they played (a match not played yet counts as one game)', check),
     tile(s.taggedGames ?? 0, s.filmedGames, 'Tagged games', 'Filmed games whose rallies are all tagged with a winner / filmed games (each needs tagging)', check, true),
@@ -463,9 +502,9 @@ async function renderHome() {
       }
     },
   }, icon(t.completedAt ? 'refresh' : 'check', 14), t.completedAt ? 'Reopen' : 'Mark complete');
-  // `who`: the favourites to name on the card (the All favourites list); its progress is theirs together.
+  // `who`: the chosen players to name on the card (several chosen, not grouped); its progress is theirs together.
   const tournamentCard = (t, f = null, who = null) => {
-    const s = f ? t.stats?.players?.[f.key] ?? noProgress(t) : t.stats?.mine ?? noProgress(t);
+    const s = f ? t.stats?.players?.[f.key] ?? noProgress(t) : who ? progressOf(t.stats?.sets, who.map((p) => p.key), noProgress(t)) : t.stats?.mine ?? noProgress(t);
     const done = Boolean(t.completedAt);
     const open = !done && unfinished(s);
     return h('a', { class: `card${open ? ' unfinished' : ''}${done ? ' complete' : ''}`, href: f ? `#/t/${t.id}?who=${f.key}` : `#/t/${t.id}`, title: open ? 'Not finished: the yellow sections still have something to film, render or upload' : null },
@@ -475,7 +514,7 @@ async function renderHome() {
         ? `${firstName(f)}: ${f.tournaments[t.id]} match${f.tournaments[t.id] === 1 ? '' : 'es'}` : `${firstName(f)} entered, no matches yet`)) : null,
       who?.length ? h('div', { class: 'row tight small' }, who.map((p) => h('span', { class: 'pill ok', title: p.tournaments[t.id] ? `${p.name}: ${p.tournaments[t.id]} match${p.tournaments[t.id] === 1 ? '' : 'es'}` : `${p.name} entered, no matches yet` },
         `★ ${firstName(p)}${p.tournaments[t.id] ? ` · ${p.tournaments[t.id]}` : ''}`))) : null,
-      progressTiles(s, f, !done),
+      progressTiles(s, f, !done, who),
       h('div', { class: 'row spread card-foot' },
         done ? h('span', { class: 'pill ok', title: `Marked complete ${day(t.completedAt.slice(0, 10))}` }, '✓ Complete') : h('span'),
         open || done ? completeButton(t) : null));
@@ -490,48 +529,35 @@ async function renderHome() {
     }
     return [...years];
   };
-  const yearCards = (ts, f = null, named = false) => byYear(ts).map(([y, list]) => h('div', { class: 'year-group' },
+  const yearCards = (ts, f = null, players = null) => byYear(ts).map(([y, list]) => h('div', { class: 'year-group' },
     h('div', { class: 'year-title' }, y, h('span', { class: 'muted' }, ` · ${list.length}`)),
-    h('div', { class: 'tournament-list' }, list.map((t) => tournamentCard(t, f, named ? favsIn(t) : null)))));
+    h('div', { class: 'tournament-list' }, list.map((t) => tournamentCard(t, f, players ? favsIn(t).filter((p) => players.includes(p)) : null)))));
   const libraryEmpty = () => illustratedEmpty('Your match library starts here.', 'Paste a badminfo or Badminton England link above to bring in the matches, or make your own tournament, then link your footage.');
   // Finding a tournament by name among many: every word typed must be in its name.
   const nameFilter = h('input', { type: 'search', class: 'tournament-find', placeholder: 'Find a tournament by name', 'aria-label': 'Find a tournament by name', oninput: () => drawList() });
-  const noneNamed = () => h('p', { class: 'hint' }, `No tournament’s name has “${nameFilter.value.trim()}”.`);
+  const nonePass = () => h('p', { class: 'hint' }, 'No tournament passes these filters. ', h('button', { type: 'button', class: 'small', onclick: clearFilters }, 'Clear filters'));
   const drawList = () => {
-    const choice = playerSel?.value ?? 'all';
     const words = nameFilter.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const pool = tournaments.filter((t) => words.every((w) => t.name.toLowerCase().includes(w)));
-    const of = words.length ? ` of ${tournaments.length}` : '';
-    if (choice === 'group') {
-      // A tournament with two favourites shows under both; tournaments with none come last.
-      const groups = favs.map((f) => ({ f, list: pool.filter((t) => Object.hasOwn(f.tournaments, t.id)) })).filter((g) => g.list.length);
-      const placed = new Set(groups.flatMap((g) => g.list.map((t) => t.id)));
-      const rest = pool.filter((t) => !placed.has(t.id));
-      fill(listTitle, icon('trophy', 15), `Tournaments by player (${pool.length}${of})`);
-      fill(list, !tournaments.length ? libraryEmpty() : !pool.length ? noneNamed() : [
-        groups.map(({ f, list: ts }) => h('section', { class: 'player-group' },
-          h('h3', { class: 'group-title' }, h('a', { class: 'plain', href: f.id ? `#/p/${f.id}` : '#/players' }, `★ ${f.name}`), h('span', { class: 'muted small' }, ` ${ts.length} tournament${ts.length === 1 ? '' : 's'}`)),
-          yearCards(ts, f))),
-        rest.length ? h('section', { class: 'player-group' },
-          h('h3', { class: 'group-title' }, favs.length ? 'Other tournaments' : 'Tournaments', h('span', { class: 'muted small' }, favs.length ? ' none of your favourites in them' : ' none of your favourites in them yet')),
-          yearCards(rest)) : null,
-      ]);
-      return;
-    }
-    if (choice === 'favs') {
-      // Every tournament with at least one favourite, once each, in one list by year.
-      const shown = pool.filter((t) => favsIn(t).length);
-      fill(listTitle, icon('trophy', 15), `Your favourites’ tournaments (${shown.length} of ${tournaments.length})`);
-      fill(list, shown.length ? yearCards(shown, null, true)
-        : words.length ? noneNamed() : illustratedEmpty('No tournaments for your favourites yet.', 'Import a tournament they have entered to see it here.'));
-      return;
-    }
-    const f = favs.find((x) => String(x.key) === choice);
-    const shown = f ? pool.filter((t) => Object.hasOwn(f.tournaments, t.id)) : pool;
-    fill(listTitle, icon('trophy', 15), f ? `${f.name}’s tournaments (${shown.length} of ${tournaments.length})` : `Tournaments (${shown.length}${of})`);
-    fill(list, shown.length
-      ? yearCards(shown, f)
-      : words.length ? noneNamed() : f ? illustratedEmpty(`No tournaments for ${f.name} yet.`, 'Import a tournament they have entered, or add them to a custom tournament, to see it here.') : libraryEmpty());
+    const named = tournaments.filter((t) => words.every((w) => t.name.toLowerCase().includes(w)));
+    const pool = named.filter((t) => passesFilters(facets.get(t), chosen));
+    const who = favs.filter((f) => chosen.players.includes(f.key));
+    const grouped = favs.length > 0 && chosen.grouped;
+    drawFilters(named);
+    fill(listTitle, icon('trophy', 15), `Tournaments (${pool.length}${filtering() ? ` of ${tournaments.length}` : ''})`);
+    if (!tournaments.length) return fill(list, libraryEmpty());
+    if (!pool.length) return fill(list, nonePass());
+    if (!grouped) return fill(list, who.length === 1 ? yearCards(pool, who[0]) : yearCards(pool, null, who.length ? who : null));
+    // A tournament with two of the players shows under both; those with none of the favourites come last.
+    const groups = (who.length ? who : favs).map((f) => ({ f, list: pool.filter((t) => Object.hasOwn(f.tournaments, t.id)) })).filter((g) => g.list.length);
+    const rest = pool.filter((t) => !favsIn(t).length);
+    return fill(list, [
+      groups.map(({ f, list: ts }) => h('section', { class: 'player-group' },
+        h('h3', { class: 'group-title' }, h('a', { class: 'plain', href: f.id ? `#/p/${f.id}` : '#/players' }, `★ ${f.name}`), h('span', { class: 'muted small' }, ` ${ts.length} tournament${ts.length === 1 ? '' : 's'}`)),
+        yearCards(ts, f))),
+      rest.length ? h('section', { class: 'player-group' },
+        h('h3', { class: 'group-title' }, 'Other tournaments', h('span', { class: 'muted small' }, ' none of your favourites in them')),
+        yearCards(rest)) : null,
+    ]);
   };
   drawList();
   fill(main,
@@ -560,22 +586,26 @@ async function renderHome() {
         scanBox)),
     h('div', { class: 'card stack' }, h('div', { class: 'row' }, query, only), results),
     todoBox,
-    h('div', { class: 'row spread' }, listTitle, h('div', { class: 'row' }, tournaments.length ? nameFilter : null, playerSel)),
+    h('div', { class: 'row spread' }, listTitle, tournaments.length ? h('div', { class: 'row' }, clearBtn, nameFilter,
+      favs.length ? h('label', { class: 'group-check', title: 'Each player’s tournaments under their name; unticked, one list by year' }, groupBox, 'Group by player') : null) : null),
+    tournaments.length ? h('div', { class: 'card tournament-filters' },
+      filterRow('ages', 'Age group'), filterRow('grades', 'Grade'), filterRow('players', 'Players', allFavs)) : null,
     list);
 }
 
-// The Tournaments page's favourite player (whose tournaments it lists), per device.
+// The Tournaments page's filters, per device. HOME_PLAYER_KEY held its one player choice before 2.4.0.
+const HOME_FILTERS_KEY = 'badminton-video:home-filters:v1';
 const HOME_PLAYER_KEY = 'badminton-video:home-player:v1';
-function readHomePlayer() {
+function readHomeFilters(options) {
   try {
-    return localStorage.getItem(HOME_PLAYER_KEY) ?? '';
+    return readChoices(JSON.parse(localStorage.getItem(HOME_FILTERS_KEY)), options, localStorage.getItem(HOME_PLAYER_KEY) ?? '');
   } catch {
-    return '';
+    return readChoices(null, options);
   }
 }
-function writeHomePlayer(key) {
+function writeHomeFilters(chosen) {
   try {
-    localStorage.setItem(HOME_PLAYER_KEY, key);
+    localStorage.setItem(HOME_FILTERS_KEY, JSON.stringify(chosen));
   } catch { /* storage blocked */ }
 }
 

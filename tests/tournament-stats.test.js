@@ -56,4 +56,9 @@ test('tournament stats: per favourite and for all favourites; tournaments withou
   assert.deepEqual([stats[club].mine.matches, stats[club].mine.filmedMatches, stats[club].mine.games], [2, 1, 3]);
   assert.deepEqual(stats[other].mine, { total: 1, matches: 0, filmedMatches: 0, games: 0, filmedGames: 0, taggedGames: 0, videos: 0, rendered: 0, uploaded: 0 });
   assert.deepEqual(stats[other].players, {});
+  // Per group of favourites in a match: a match two of them play is one group of its own.
+  addMatch(db, club, { teamA: ['Amy Lee', 'Ben Ng'], teamB: ['Hal Orr', 'Ian Poe'] });
+  const { sets } = tournamentStats(db, favourites(db))[club];
+  assert.deepEqual(sets.map((s) => [s.keys, s.counts.matches]).sort(), [[[amy], 1], [[amy, ben], 1], [[ben], 1]].sort());
+  assert.deepEqual(stats[other].sets, []);
 });
