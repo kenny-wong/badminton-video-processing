@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.js';
-import { connect, connection, disconnect, linkedMatches, matchKey, parseCode, sendLinks, status } from '../lib/planner.js';
+import { connect, connection, disconnect, leaguePlayers, linkedMatches, matchKey, parseCode, sendLinks, status } from '../lib/planner.js';
 import { onRequestPost, send as sendRoute } from '../api/planner.js';
 
 const T = '99999999-9999-4999-8999-999999999999';
@@ -70,6 +70,7 @@ function pretend(t, { account = 'Kim' } = {}) {
   t.after(() => { globalThis.fetch = real; });
   globalThis.fetch = async (url, opts = {}) => {
     if (String(url).startsWith('https://badstats.')) {
+      world.asked = String(url);
       world.badminfo += 1;
       return world.json ? Response.json(world.json) : new Response('', { status: 500 });
     }
@@ -233,4 +234,61 @@ test('links sent by an earlier version are sent again with who played', async (t
   await sendLinks(app);
   assert.deepEqual([world.posts, world.badminfo, world.info.get(key(6, 1, 3)).sides[0][0].name], [1, 1, 'Amy Sample']);
   assert.ok(db.prepare('SELECT sides FROM planner_links').get().sides);
+});
+
+const LEAGUE = '77777777-7777-4777-8777-777777777777';
+const leagueMatch = (...n) => [LEAGUE, 441, ...n.map(id).sort()].join('|');
+
+/** A Shires League team match as tournament 3, where the app knows Amy's and Mia's ids. */
+function withTie(db) {
+  db.prepare("INSERT INTO tournaments (id, be_id, league, name) VALUES (3, ?, 'shires', 'Shires League U17 Avon v Berkshire')").run(`${LEAGUE}:441`);
+  for (const n of [1, 3]) {
+    db.prepare("INSERT INTO players (id, name, fetched_at, seen_at) VALUES (?, ?, 'x', 'x')").run(id(n), NAMES[n - 1]);
+    db.prepare('INSERT INTO tournament_players (tournament_id, name, player_id) VALUES (3, ?, ?)').run(NAMES[n - 1], id(n));
+  }
+}
+
+test('a Shires League match goes under its league, team match and players, with the team match’s name', async (t) => {
+  const { db, add, app } = setUp();
+  const world = pretend(t);
+  withTie(db);
+  const m = add(['Mia Madeup'], ['Amy Sample'], { tid: 3, draw: 'U17 GS3', round: 'Box 1', games: [[5, 21], [6, 21]] });
+  add(['Mia Madeup'], ['Amy Sample'], { tid: 3, draw: 'U17 GS3', parent: m, game: 1, url: 'https://youtu.be/one' });
+  await connect(app, CODE);
+  await sendLinks(app);
+  assert.deepEqual(Object.fromEntries(world.links), { [leagueMatch(1, 3)]: { video: '', games: { 1: 'https://youtu.be/one' } } });
+  assert.deepEqual(world.info.get(leagueMatch(1, 3)), { sides: [[{ id: id(3), name: 'Mia Madeup' }], [{ id: id(1), name: 'Amy Sample' }]],
+    event: 'U17 GS3', round: 'Box 1', date: '2026-11-01', time: '09:00', score: [[5, 21], [6, 21]], tournament: 'Shires League U17 Avon v Berkshire' });
+  assert.deepEqual([world.badminfo, status(app).problems], [0, []], 'every id is known here: badminfo isn’t asked');
+});
+
+test('ids of a league match’s other players come from badminfo’s list of the league, never guessed', async (t) => {
+  const { db, add, app } = setUp();
+  const world = pretend(t);
+  withTie(db);
+  world.json = { players: [{ name: 'Zoe Example', id: id(2) }, { name: 'Ivy Invented', id: id(4) }, { name: 'Nell Noprofile', id: null }] };
+  add(['Amy Sample', 'Zoé Example'], ['Mia Madeup', 'Ivy Invented'], { tid: 3, draw: 'U17 GD2', url: 'https://youtu.be/dbl' });
+  add(['Amy Sample'], ['Nell Noprofile'], { tid: 3, draw: 'U17 GS1', url: 'https://youtu.be/no' });
+  await connect(app, CODE);
+  await sendLinks(app);
+  assert.deepEqual([...world.links.keys()], [leagueMatch(1, 2, 3, 4)]);
+  assert.deepEqual([world.badminfo, world.asked], [1, `https://badstats.azurewebsites.net/api/leagues?beId=${LEAGUE}`], 'asked once for the league');
+  assert.match(status(app).problems[0].why, /list of the league/);
+  await sendLinks(app);
+  assert.equal(world.badminfo, 1, 'not again within the hour');
+  assert.deepEqual([...leaguePlayers({ players: [{ name: 'Amy Sample', id: id(1) }, { name: 'AMY SAMPLE', id: id(2) }, { name: 'Amy Sample', id: id(1) }] })], [['amy sample', null]], 'two people with one name: neither');
+});
+
+test('a league match is not sent when badminfo doesn’t answer, or when the same players met twice in the team match', async (t) => {
+  const { db, add, app } = setUp();
+  const world = pretend(t);
+  withTie(db);
+  world.json = null;
+  add(['Amy Sample'], ['Ivy Invented'], { tid: 3, url: 'https://youtu.be/a' });
+  add(['Amy Sample'], ['Mia Madeup'], { tid: 3, url: 'https://youtu.be/b' });
+  add(['Mia Madeup'], ['Amy Sample'], { tid: 3 });
+  await connect(app, CODE);
+  await sendLinks(app);
+  assert.equal(world.links.size, 0);
+  assert.deepEqual(status(app).problems.map((p) => /didn’t answer|more than once/.exec(p.why)?.[0]), ['didn’t answer', 'more than once']);
 });

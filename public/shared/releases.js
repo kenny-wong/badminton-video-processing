@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.3.3', date: '2026-12-23', notes: [
+    'YouTube links of Shires League matches are sent to the enrolment planner too, under the team match’s name. Those already uploaded go by themselves.',
+  ] },
   { version: '2.3.2', date: '2026-12-22', notes: [
     'A match with a video on the whole match and two or more games now has “Add Game 2 video” under it: the first video becomes Game 1’s, and each game has its own place.',
   ] },
