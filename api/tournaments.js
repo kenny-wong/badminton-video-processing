@@ -1,4 +1,4 @@
-// GET /api/tournaments: every tournament with counts, and its progress for the favourites (`stats`: mine, players[key]).
+// GET /api/tournaments: every tournament with counts, its age groups and grades (for the filters), and its progress for the favourites (`stats`: mine, players[key], sets).
 // POST /api/tournaments { link }: imports (or re-imports) one; { name } makes a custom tournament.
 // POST /api/tournaments/latest: job getting the Players list's tournaments since the last fetch (GET's `latestFetch`).
 // GET /api/tournaments/:id: its matches (each with its games' own rows, `units`, when
@@ -36,6 +36,7 @@ import { about } from './tournament-videos.js';
 import { tournamentPlaylists } from './youtube.js';
 import { existsSync } from 'node:fs';
 import { progress, tournamentStats } from '../lib/tournament-stats.js';
+import { agesOf, gradesOf } from '../public/shared/tournament-filters.js';
 import { addMatch, createCustom, deleteMatch, rosterOf, setRoster, updateCustom, updateMatch } from '../lib/custom.js';
 
 const STATUS = { badLink: 400, badInput: 400, notFound: 404, conflict: 409, unavailable: 502 };
@@ -48,9 +49,12 @@ export function onRequestGet({ app }) {
       (SELECT COUNT(*) FROM matches m WHERE m.tournament_id = t.id AND m.youtube_url IS NOT NULL) AS uploaded
     FROM tournaments t ORDER BY t.start_date DESC, t.id DESC`).all();
   const stats = tournamentStats(app.db, favourites(app.db));
+  const draws = new Map();
+  for (const d of app.db.prepare('SELECT DISTINCT tournament_id AS tid, draw FROM matches WHERE game = 0').all()) draws.set(d.tid, [...(draws.get(d.tid) ?? []), d.draw]);
   return json({ tournaments: rows.map((r) => ({
     ...tournamentFromRow(r), matches: r.match_count, filmed: r.filmed, rendered: r.rendered, uploaded: r.uploaded,
-    stats: stats[r.id] ?? { mine: progress([], r.match_count), players: {} },
+    ages: agesOf(r, draws.get(r.id)), grades: gradesOf(r),
+    stats: stats[r.id] ?? { mine: progress([], r.match_count), players: {}, sets: [] },
   })), latestFetch: lastFetch(app.db) });
 }
 

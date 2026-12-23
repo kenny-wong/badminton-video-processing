@@ -1,6 +1,11 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.4.0', date: '2026-12-23', notes: [
+    'The Tournaments page has filters for age group (U11 to U19, Senior, Shires League, Others), grade (Bronze, Silver, Gold, Tier 4, Restricted, Nationals, Camps, Others) and players. Choose as many as you like in each: U15 and U17 with Silver shows the Silver tournaments of both ages.',
+    'Each filter button says how many tournaments it would show. The choices are remembered; Clear filters takes them all off.',
+    'Group by player is now a tick box, and works together with the filters.',
+  ] },
   { version: '2.3.3', date: '2026-12-23', notes: [
     'YouTube links of Shires League matches are sent to the enrolment planner too, under the team match’s name. Those already uploaded go by themselves.',
   ] },

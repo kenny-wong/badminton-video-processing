@@ -36,6 +36,8 @@ Not on those sites? Type a name and click **Make tournament**, then add the matc
 
 The **To do** list shows what's left: videos to tag, to render and to upload.
 
+The buttons above the list filter it by **age group**, **grade** (Bronze, Silver, Gold and so on) and **players**. You can choose several in each row.
+
 ![Tournaments page](docs/images/2-import.png)
 
 ### 3. Give the tournament its video folder
