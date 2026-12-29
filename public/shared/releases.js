@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.4.1', date: '2026-12-29', notes: [
+    'A knockout match that Badminton England shows by group place (“Group A #1”) instead of player names is no longer left out: the names come from badminfo. Update the tournament’s results to bring it in.',
+  ] },
   { version: '2.4.0', date: '2026-12-23', notes: [
     'The Tournaments page has filters for age group (U11 to U19, Senior, Shires League, Others), grade (Bronze, Silver, Gold, Tier 4, Restricted, Nationals, Camps, Others) and players. Choose as many as you like in each: U15 and U17 with Silver shows the Silver tournaments of both ages.',
     'Each filter button says how many tournaments it would show. The choices are remembered; Clear filters takes them all off.',
