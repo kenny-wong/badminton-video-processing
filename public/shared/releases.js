@@ -1,6 +1,10 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.5.0', date: '2026-12-29', notes: [
+    'Tournament page: “Render & upload” beside Render renders a video and then puts it on YouTube by itself, even if you leave the page.',
+    '“Render and upload all” does it for every video that is ready, and uploads the ones already rendered that aren’t on YouTube yet.',
+  ] },
   { version: '2.4.1', date: '2026-12-29', notes: [
     'A knockout match that Badminton England shows by group place (“Group A #1”) instead of player names is no longer left out: the names come from badminfo. Update the tournament’s results to bring it in.',
   ] },

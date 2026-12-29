@@ -5,6 +5,9 @@
 // POST /api/youtube/signin: { url } of Google's sign-in page; Google then sends the browser to
 // GET  /api/youtube/callback, which saves the sign-in and shows a page saying so.
 // POST /api/youtube/signout: forgets the sign-in.
+// POST /api/matches/:id/render-upload { privacy?, playlist? }: renders the match (with Settings' options), then uploads what it made.
+// POST /api/tournaments/:id/render-upload-all { privacy?, playlist? }: the same for every video here that is ready to render,
+//      and uploads the rendered ones not on YouTube yet.
 // POST /api/youtube/open { url }: opens a YouTube or Google page in the normal browser, outside the app's window.
 // POST /api/matches/:id/youtube { file?, privacy?, playlist?, replace? }: uploads one of the match's finished files ('video' by default,
 //      'highlights' or 'clip:<name>'; a job, one upload at a time) and marks the match with its link. With `replace`, the
@@ -18,13 +21,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fail, idParam, json, readJson } from '../lib/http.js';
 import { findJob, jobView, listJobs, startJob } from '../lib/jobs.js';
+import { findTools } from '../lib/ffmpeg.js';
+import { stageOf } from '../lib/overview.js';
 import { loadMatch } from '../lib/pipeline.js';
 import { nowIso } from '../lib/db.js';
 import { readSettings } from '../lib/settings.js';
 import { matchPeople } from '../lib/players.js';
 import { deleteRendered, originalFile, renderedFile, renderedFiles } from '../lib/rendered.js';
 import { youtubeId, youtubeUrl } from '../lib/links.js';
-import { matchLabel } from './matches.js';
+import { matchLabel, startRender } from './matches.js';
 import { changed as plannerChanged } from '../lib/planner.js';
 import { openInBrowser } from '../lib/browser.js';
 import {
@@ -293,10 +298,107 @@ export async function uploadAll({ request, params, app }) {
     const key = body.kind === 'rendered' ? 'video' : 'original';
     const file = body.kind === 'rendered' ? rendered : rendered ? null : originalFile(loaded, settings, opts);
     const busy = findJob(jobKey(unit, key));
-    if (!file || (busy && (busy.status === 'queued' || busy.status === 'running'))) continue;
+    if (!file || (busy && live(busy)) || (key === 'original' && rendering(unit)?.thenUpload)) continue;
     jobs.push(jobView(queueUpload(app, loaded, { key, file, privacy, playlist: body.playlist !== false })));
   }
   return json({ queued: jobs.length, jobs }, jobs.length ? 202 : 200);
+}
+
+const live = (job) => job.status === 'queued' || job.status === 'running';
+const uploading = (unit) => listJobs().some((j) => live(j) && j.key.startsWith(jobKey(unit, '')));
+/** The unit's render waiting or running, if any ('Highlights' renders share its key). */
+const rendering = (unit) => listJobs().find((j) => live(j) && j.key === `render:${unit}`) ?? null;
+const highlightsOnly = (job) => job.label.startsWith('Highlights');
+
+/** Marks a render job to upload its video once made; nothing goes up when the render is stopped or fails. */
+function uploadWhenRendered(app, job, unit, { privacy, playlist }) {
+  job.thenUpload = (j) => {
+    const loaded = loadMatch(app.db, unit);
+    // Not twice: it may have gone up (or be going up) by hand while the render ran.
+    if (!loaded || loaded.match.youtubeUrl || uploading(unit)) return j.log('Not uploaded: it’s on YouTube already, or going there');
+    const file = renderedFile(loaded, readSettings(app.db), 'video', { people: matchPeople(app.db, loaded) });
+    if (!file) return j.log('Not uploaded: the rendered video isn’t there');
+    queueUpload(app, loaded, { key: 'video', file, privacy, playlist });
+  };
+}
+
+/**
+ * As uploadNotReady, and asks Google for a token too: a render takes minutes, so a
+ * sign-in Google has ended is better said now than after it.
+ */
+async function renderUploadNotReady(app) {
+  const notReady = await uploadNotReady(app);
+  if (notReady) return notReady;
+  try {
+    await accessToken(dirOf(app));
+  } catch (err) {
+    if (err.code === 'signin') return fail(401, 'signin', err.message);
+    // Google can't be reached just now: the upload says so if that lasts.
+  }
+  return null;
+}
+
+/** What rendering needs: { settings, tools }, or a failure response. */
+function renderSetup(app) {
+  const settings = readSettings(app.db);
+  const tools = findTools(settings.ffmpegFolder);
+  if (!tools) return { failed: fail(503, 'noFfmpeg', 'FFmpeg wasn’t found. Install it (winget install Gyan.FFmpeg) or set its folder in Settings.') };
+  return { settings, tools };
+}
+
+const uploadOptions = (body) => ({ privacy: PRIVACY.includes(body.privacy) ? body.privacy : 'unlisted', playlist: body.playlist !== false });
+
+/** POST /api/matches/:id/render-upload { privacy?, playlist? }: the render job, which queues the upload when it's done. */
+export async function renderUpload({ request, params, app }) {
+  const loaded = loadMatch(app.db, idParam(params.id));
+  if (!loaded) return fail(404, 'notFound', 'No such match');
+  const unit = loaded.match.id;
+  const body = (await readJson(request)) ?? {};
+  const notReady = await renderUploadNotReady(app);
+  if (notReady) return notReady;
+  const { settings, tools, failed } = renderSetup(app);
+  if (failed) return failed;
+  if (loaded.match.youtubeUrl) return fail(409, 'onYoutube', 'It’s on YouTube already');
+  if (uploading(unit)) return fail(409, 'uploading', 'It’s uploading already');
+  const busy = rendering(unit);
+  if (busy && highlightsOnly(busy)) return fail(409, 'busy', 'Its highlights are rendering: try again when they’re done');
+  const job = startRender(app, tools, settings, loaded.match);
+  uploadWhenRendered(app, job, unit, uploadOptions(body));
+  return json(jobView(job), 202);
+}
+
+/**
+ * POST /api/tournaments/:id/render-upload-all { privacy?, playlist? }: for every filmed match (or game) here
+ * that has no YouTube link: a rendered one is uploaded, one ready to render (as for Render all) is rendered
+ * and then uploaded. { renders, uploads, jobs }.
+ */
+export async function renderUploadAll({ request, params, app }) {
+  const id = idParam(params.id);
+  if (!id || !app.db.prepare('SELECT 1 FROM tournaments WHERE id = ?').get(id)) return fail(404, 'notFound', 'No such tournament');
+  const body = (await readJson(request)) ?? {};
+  const notReady = await renderUploadNotReady(app);
+  if (notReady) return notReady;
+  const { settings, tools, failed } = renderSetup(app);
+  if (failed) return failed;
+  const options = uploadOptions(body);
+  const units = app.db.prepare(`SELECT m.id FROM matches m WHERE m.tournament_id = ? AND m.youtube_url IS NULL
+      AND EXISTS (SELECT 1 FROM videos v WHERE v.match_id = m.id) ORDER BY m.match_date, m.match_time, m.game`).all(id);
+  const jobs = [];
+  for (const { id: unit } of units) {
+    const busy = rendering(unit);
+    if (uploading(unit) || (busy && highlightsOnly(busy))) continue;
+    const loaded = loadMatch(app.db, unit);
+    const file = busy ? null : renderedFile(loaded, settings, 'video', { people: matchPeople(app.db, loaded) });
+    if (file) {
+      jobs.push(queueUpload(app, loaded, { key: 'video', file, ...options }));
+    } else if (busy || stageOf(loaded.match, false) === 'render') {
+      const job = startRender(app, tools, settings, loaded.match);
+      uploadWhenRendered(app, job, unit, options);
+      jobs.push(job);
+    }
+  }
+  const renders = jobs.filter((j) => j.kind === 'render').length;
+  return json({ renders, uploads: jobs.length - renders, jobs: jobs.map(jobView) }, jobs.length ? 202 : 200);
 }
 
 /** GET /api/matches/:id/rendered: the match's finished files, newest first, with a URL to play each. */

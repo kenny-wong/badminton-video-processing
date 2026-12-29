@@ -79,7 +79,7 @@ The scoreboard follows your tagging, and the panel says whether your score **mat
 
 ### 6. Render and upload
 
-Open the **Export** tab and click **Render video**. The finished video goes into your output folder (Settings → Finished videos), sorted by year and tournament, with a `.txt` holding its YouTube title and description. The description lists every rally, so viewers can jump to one.
+Open the **Export** tab and click **Render video**. The finished video goes into your output folder (Settings → Finished videos), sorted by year and tournament, with a `.txt` holding its YouTube title and description. The description lists every rally, so viewers can jump to one. From the tournament page, **Render** and **Upload** work straight from a video’s row, **Render & upload** does both, and **Render and upload all** does it for every video that is ready.
 
 To upload, sign in to YouTube in the **YouTube** box on the same tab. Or use **Upload** on the tournament page, which also adds the video to the tournament's playlist.
 

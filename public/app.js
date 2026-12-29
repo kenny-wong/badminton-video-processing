@@ -830,11 +830,17 @@ async function renderTournament(id, notice = null, who = null) {
     const job = renderJobs.get(uid);
     return h('div', { class: 'row tight small step-row', 'data-render': uid },
       job
-        ? [h('button', { class: 'small danger', title: 'Stop this render', onclick: () => stopJob(uid, renderJobs, 'Stop this render? What it has made so far is thrown away.') }, icon('stop', 13), 'Stop render'), progressNote(job, 'Rendering')]
-        : [h('button', { class: 'small', title: 'Render with the options in Settings (the editor’s Export tab has more)', onclick: () => startRender(uid) }, icon('export', 13), 'Render'), failedNote(`render:${uid}`)]);
+        ? [h('button', { class: 'small danger', title: job.thenUpload ? 'Stop this render: nothing is uploaded' : 'Stop this render', onclick: () => stopJob(uid, renderJobs, `Stop this render? What it has made so far is thrown away${job.thenUpload ? ', and nothing is uploaded' : ''}.`) }, icon('stop', 13), 'Stop render'), progressNote(job, 'Rendering'),
+          job.thenUpload ? h('span', { class: 'muted', title: 'It goes to YouTube by itself when the render is done' }, 'then upload') : null]
+        : [h('button', { class: 'small', title: 'Render with the options in Settings (the editor’s Export tab has more)', onclick: () => startRender(uid) }, icon('export', 13), 'Render'),
+          unitById(uid)?.youtubeUrl || uploadJobs.has(uid) ? null
+            : h('button', { class: 'small', title: 'Render with the options in Settings, then upload it to YouTube, with the privacy and playlist last chosen in a YouTube box', onclick: () => startRenderUpload(uid) }, icon('youtube', 13), 'Render & upload'),
+          failedNote(`render:${uid}`)]);
   };
   const uploadControl = (u) => {
     const job = uploadJobs.get(u.id);
+    // While a render that uploads by itself waits or runs, there's nothing else to upload.
+    if (!job && renderJobs.get(u.id)?.thenUpload) return h('div', { 'data-upload': u.id, hidden: true });
     const rendered = Boolean(u.outputPath);
     const again = reRendered(u);
     return h('div', { class: 'row tight small step-row', 'data-upload': u.id },
@@ -866,7 +872,7 @@ async function renderTournament(id, notice = null, who = null) {
       if (table.isConnected) show(uid);
     }
   };
-  const followRender = (uid, job) => follow(uid, job, renderJobs, () => h('div', { class: 'notice ok' }, 'Rendered: its file is ready to watch and upload.'), 'render');
+  const followRender = (uid, job) => follow(uid, job, renderJobs, () => h('div', { class: 'notice ok' }, job.thenUpload ? 'Rendered: now going to YouTube.' : 'Rendered: its file is ready to watch and upload.'), 'render');
   // waitJob gives the job's result: the upload's { url, locked, … }.
   const followUpload = (uid, job) => follow(uid, job, uploadJobs, (r) => h('div', { class: r?.replaceError || r?.sortError ? 'notice warn' : 'notice ok' }, r?.replaced ? 'Replaced on YouTube' : 'Uploaded to YouTube',
     r?.url ? [': ', h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.url)] : '', r?.locked ? ' (YouTube keeps it private for now)' : '', '.',
@@ -879,6 +885,19 @@ async function renderTournament(id, notice = null, who = null) {
       remember(`render:${uid}`, err);
       show(uid);
     }
+  };
+  const startRenderUpload = async (uid) => {
+    const prefs = readUploadPrefs();
+    const run = async () => {
+      try {
+        followRender(uid, await api(`/api/matches/${uid}/render-upload`, { method: 'POST', body: { privacy: prefs.privacy, playlist: prefs.playlist } }));
+      } catch (err) {
+        if (err.code === 'signin') return fill(msg, signinNotice({ retry: run, errorNotice }));
+        remember(`render:${uid}`, err);
+        show(uid);
+      }
+    };
+    await run();
   };
   const startUpload = async (u) => {
     // No question: the privacy and playlist last chosen in a YouTube box (Unlisted, into the playlist, at first).
@@ -899,7 +918,7 @@ async function renderTournament(id, notice = null, who = null) {
     };
     await run();
   };
-  // Jobs queued by Render all / Upload all: each video's row follows its own (progress, Stop), as when started there.
+  // Jobs queued by Render all / Upload all / Render and upload all: each video's row follows its own (progress, Stop), as when started there.
   const followQueued = (jobs, followOne) => {
     for (const j of jobs ?? []) followOne(Number(j.key.split(':')[1]), j);
   };
@@ -1394,6 +1413,29 @@ async function renderTournament(id, notice = null, who = null) {
     },
   }, icon('scissors', 16), 'Render all tagged');
 
+  const renderUploadAllBtn = h('button', {
+    title: 'Render every filmed match here that is ready (as Render all tagged) and upload each when it’s done; rendered ones not on YouTube yet are uploaded too',
+    onclick: async () => {
+      const prefs = readUploadPrefs();
+      if (!confirm(`Render every video here that is ready and upload it, and upload the rendered ones not on YouTube yet, as ${prefs.privacy}${prefs.playlist ? ', into the tournament’s playlist' : ''}?`)) return;
+      const run = async () => {
+        renderUploadAllBtn.disabled = true;
+        try {
+          const r = await api(`/api/tournaments/${id}/render-upload-all`, { method: 'POST', body: { privacy: prefs.privacy, playlist: prefs.playlist } });
+          followQueued(r.jobs.filter((j) => j.kind === 'render'), followRender);
+          followQueued(r.jobs.filter((j) => j.kind === 'upload'), followUpload);
+          const queued = [r.renders ? `${plural(r.renders, 'render')}, each uploaded when done` : null, r.uploads ? `${plural(r.uploads, 'upload')} of videos already rendered` : null].filter(Boolean).join(', and ');
+          fill(msg, h('div', { class: 'notice ok' }, queued ? [`Queued ${queued}: each shows its progress below. `, h('a', { href: '#/jobs' }, 'Jobs page')]
+            : 'Nothing to do: no video here is ready to render, or rendered and waiting to go to YouTube.'));
+        } catch (err) {
+          fill(msg, err.code === 'signin' ? signinNotice({ retry: run, errorNotice, what: 'uploads' }) : errorNotice(err));
+        }
+        renderUploadAllBtn.disabled = false;
+      };
+      run();
+    },
+  }, icon('youtube', 16), 'Render and upload all');
+
   // Upload every video here without a YouTube link: the rendered whole videos, or the originals of those not
   // rendered. With the privacy and playlist last chosen in a YouTube box; one after another (Jobs page).
   const uploadAllBtn = (kind, label, tip) => {
@@ -1496,6 +1538,7 @@ async function renderTournament(id, notice = null, who = null) {
         },
       }, icon(tournament.completedAt ? 'refresh' : 'check', 16), tournament.completedAt ? 'Reopen' : 'Mark complete'),
       renderAllBtn,
+      renderUploadAllBtn,
       uploadRenderedBtn,
       uploadOriginalBtn,
       custom ? null : refreshBtn,

@@ -376,12 +376,17 @@ export const matchLabel = (m) => `${teamName(m.teamA)} v ${teamName(m.teamB)}${m
 export function startRender(app, t, settings, match, body = {}) {
   const id = match.id;
   const what = body.highlights === true ? 'Highlights' : 'Render';
-  return startJob('render', `render:${id}`, (j, signal) => renderMatch(app.db, t, settings, id, {
-    cut: body.cut !== false, overlay: body.overlay !== false, highlights: body.highlights === true,
-    titleCard: typeof body.titleCard === 'boolean' ? body.titleCard : settings.cards.title, endCard: typeof body.endCard === 'boolean' ? body.endCard : settings.cards.end,
-    replays: typeof body.replays === 'boolean' ? body.replays : settings.output.replays,
-    removeVoices: typeof body.removeVoices === 'boolean' ? body.removeVoices : settings.output.removeVoices, cornerView: body.cornerView !== false, signal, job: j,
-  }), { queue: 'gpu', label: `${what}: ${matchLabel(match)}` });
+  // j.thenUpload is set by Render & upload, on a new render or one already waiting or running.
+  return startJob('render', `render:${id}`, async (j, signal) => {
+    const result = await renderMatch(app.db, t, settings, id, {
+      cut: body.cut !== false, overlay: body.overlay !== false, highlights: body.highlights === true,
+      titleCard: typeof body.titleCard === 'boolean' ? body.titleCard : settings.cards.title, endCard: typeof body.endCard === 'boolean' ? body.endCard : settings.cards.end,
+      replays: typeof body.replays === 'boolean' ? body.replays : settings.output.replays,
+      removeVoices: typeof body.removeVoices === 'boolean' ? body.removeVoices : settings.output.removeVoices, cornerView: body.cornerView !== false, signal, job: j,
+    });
+    j.thenUpload?.(j);
+    return result;
+  }, { queue: 'gpu', label: `${what}: ${matchLabel(match)}` });
 }
 
 /**

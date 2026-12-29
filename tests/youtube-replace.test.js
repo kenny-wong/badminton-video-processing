@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import { openDb } from '../lib/db.js';
 import { saveTournament } from '../lib/tournaments.js';
 import { parseMatches } from '../lib/schedule.js';
-import { getJob } from '../lib/jobs.js';
+import { getJob, listJobs, startJob, stopJob } from '../lib/jobs.js';
 import { gameRow } from '../api/matches.js';
-import { onRequestGet, renderedList, upload, uploadAll, videosInMatchOrder } from '../api/youtube.js';
+import { onRequestGet, renderedList, renderUpload, renderUploadAll, upload, uploadAll, videosInMatchOrder } from '../api/youtube.js';
 import { rmSync } from 'node:fs';
 import { PAGE } from './fixtures/be-pages.js';
 
@@ -281,4 +281,75 @@ test('match order is by start time, with a match’s games together and in order
   const links = [[later, 'LATE0000000'], [games[0], 'GAME2000000'], [games[1], 'GAME1000000']];
   for (const [m, video] of links) app.db.prepare('UPDATE matches SET youtube_url = ? WHERE id = ?').run(`https://youtu.be/${video}`, m);
   assert.deepEqual(videosInMatchOrder(app.db, tid), ['GAME1000000', 'GAME2000000', 'LATE0000000']);
+});
+
+/** A filmed match not rendered yet, with a stand-in render under way that finishes when `done()` is called. */
+function renderUnderWay(app, match) {
+  app.db.prepare('UPDATE matches SET output_path = NULL, youtube_url = NULL WHERE id = ?').run(match);
+  let done;
+  const gate = new Promise((r) => { done = r; });
+  const output = join(app.dataDir, `made-${match}.mp4`);
+  const job = startJob('render', `render:${match}`, async (j, signal) => {
+    await gate;
+    if (signal.aborted) throw Object.assign(new Error('Stopped'), { code: 'stopped' });
+    writeFileSync(output, 'rendered bytes');
+    app.db.prepare('UPDATE matches SET output_path = ? WHERE id = ?').run(output, match);
+    j.thenUpload?.(j);
+  }, { queue: `test-render-${match}`, label: 'Render: test' });
+  return { job, done };
+}
+
+const renderPost = (id, body = {}) => ({ request: new Request(`http://127.0.0.1/api/matches/${id}/render-upload`, { method: 'POST', body: JSON.stringify(body) }), params: { id: String(id) } });
+// Each test has its own database, so match ids repeat: only the jobs since `mark` are this test's.
+const lastJob = () => listJobs()[0]?.id ?? 0;
+const uploadsOf = (match, mark) => listJobs().filter((j) => j.id > mark && j.key.startsWith(`upload:${match}:`));
+const settled = async (job) => finished(new Response(JSON.stringify({ id: job.id })));
+
+test('Render & upload sends the video once the render is done, and not when the render is stopped', async () => {
+  const { app, id } = setUp();
+  const { ids } = renderedMatches(app, id, 2);
+  const [first, second] = ids;
+  const mark = lastJob();
+  const yt = fakeYouTube();
+  await withFetch(yt.fetch, async () => {
+    const render = renderUnderWay(app, first);
+    const res = await renderUpload({ ...renderPost(first, { playlist: false }), app });
+    assert.equal(res.status, 202);
+    const view = await res.json();
+    assert.deepEqual([view.id, view.thenUpload], [render.job.id, true]); // the render already under way
+    assert.equal(uploadsOf(first, mark).length, 0); // nothing goes up before it's made
+    render.done();
+    while (!uploadsOf(first, mark).length) await new Promise((r) => setTimeout(r, 10));
+    assert.equal((await settled(uploadsOf(first, mark)[0])).status, 'done');
+    assert.equal(app.db.prepare('SELECT youtube_url FROM matches WHERE id = ?').get(first).youtube_url, 'https://youtu.be/NEW0000000b');
+
+    const stopped = renderUnderWay(app, second);
+    await renderUpload({ ...renderPost(second, { playlist: false }), app });
+    stopJob(stopped.job.id);
+    stopped.done();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(uploadsOf(second, mark).length, 0);
+  });
+  assert.equal((await renderUpload({ ...renderPost(first), app })).status, 409); // on YouTube already
+});
+
+test('Render and upload all uploads the rendered ones, follows the renders under way, and needs a sign-in', async () => {
+  const { app, id } = setUp();
+  const { tid, ids } = renderedMatches(app, id, 2);
+  const [rendered, waiting] = ids;
+  const mark = lastJob();
+  const all = () => ({ request: new Request(`http://127.0.0.1/api/tournaments/${tid}/render-upload-all`, { method: 'POST', body: JSON.stringify({ playlist: false }) }), params: { id: String(tid) }, app });
+  const yt = fakeYouTube({ ids: ['FIRST000000', 'SECOND00000'] });
+  await withFetch(yt.fetch, async () => {
+    const render = renderUnderWay(app, waiting);
+    const r = await (await renderUploadAll(all())).json();
+    assert.deepEqual([r.renders, r.uploads], [1, 1]);
+    assert.deepEqual(r.jobs.map((j) => j.key).sort(), [`render:${waiting}`, `upload:${rendered}:video`].sort());
+    await settled(r.jobs.find((j) => j.kind === 'upload'));
+    render.done();
+    while (!uploadsOf(waiting, mark).length) await new Promise((r2) => setTimeout(r2, 10));
+    assert.equal((await settled(uploadsOf(waiting, mark)[0])).status, 'done');
+  });
+  rmSync(join(app.dataDir, 'youtube', 'token.json'));
+  assert.equal((await renderUploadAll(all())).status, 401);
 });
