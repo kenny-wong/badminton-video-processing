@@ -19,7 +19,8 @@
 // POST /api/matches/:id/render { cut, overlay, highlights, titleCard?, endCard?, replays?, cornerView? }: starts a job.
 // POST /api/matches/:id/reveal { highlights? }: shows the finished video (or highlights) in Explorer.
 // GET /api/matches/:id/levels: the sound level along the video (404 until worked out); POST starts working it out (a job).
-// POST /api/matches/:id/clip { rally (0-based), upright }: queues a clip of one rally, upright 9:16 following the shuttle or as filmed.
+// POST /api/matches/:id/clip { rally (0-based) | favourites: true, upright }: queues a clip of one rally, or of every ★ rally
+// of the match, upright 9:16 following the shuttle or as filmed.
 // POST /api/reveal { path }: shows a finished file (inside the output folder) in Explorer.
 
 import { spawn } from 'node:child_process';
@@ -39,7 +40,7 @@ import { findPeople, peopleFinder, readPeople, saveSwap } from '../lib/people.js
 import { cachedLevels, matchLevels } from '../lib/levels.js';
 import { notSetUp, toolsFolder } from '../lib/analysis.js';
 import { voiceRemover } from '../lib/voices.js';
-import { renderClip } from '../lib/clip.js';
+import { favouriteRallies, renderClip, renderFavouriteClips } from '../lib/clip.js';
 import { youtubeId, youtubeUrl } from '../lib/links.js';
 import { followEnds, gameRow, hasTagging, linkVideo, moveTagging, rallyCount, strandedTagging, unlinkByHand, wholeToGameOne } from '../lib/tagging.js';
 import { teamName } from '../public/shared/names.js';
@@ -339,11 +340,17 @@ export async function clip({ request, params, app }) {
   const { settings, tools: t } = tools(app);
   if (!t) return noFfmpeg();
   const body = (await readJson(request)) ?? {};
-  const index = Number.isInteger(body.rally) ? body.rally : -1;
-  if (!loaded.match.rallies[index]) return fail(400, 'badInput', 'Choose a rally first');
   const upright = body.upright !== false;
   const removeVoices = typeof body.removeVoices === 'boolean' ? body.removeVoices : settings.output.removeVoices;
   const id = loaded.match.id;
+  if (body.favourites === true) {
+    if (!favouriteRallies(app.db, id).length) return fail(400, 'noFavourites', 'Mark some favourite rallies first (☆ or H)');
+    const all = startJob('clip', `clips:${loaded.match.parentId ?? id}:${upright ? 'u' : 'w'}`, (j, signal) => renderFavouriteClips(app.db, t, settings, id, { upright, removeVoices, cornerView: body.cornerView !== false, signal, job: j }),
+      { queue: 'gpu', label: `★ rally clips${upright ? ' (upright)' : ''}: ${teamName(loaded.match.teamA)} v ${teamName(loaded.match.teamB)}` });
+    return json(jobView(all), 202);
+  }
+  const index = Number.isInteger(body.rally) ? body.rally : -1;
+  if (!loaded.match.rallies[index]) return fail(400, 'badInput', 'Choose a rally first');
   const job = startJob('clip', `clip:${id}:${index}:${upright ? 'u' : 'w'}`, (j, signal) => renderClip(app.db, t, settings, id, { index, upright, removeVoices, cornerView: body.cornerView !== false, signal, job: j }),
     { queue: 'gpu', label: `Clip of rally ${index + 1}${upright ? ' (upright)' : ''}: ${matchLabel(loaded.match)}` });
   return json(jobView(job), 202);

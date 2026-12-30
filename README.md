@@ -94,7 +94,7 @@ In **Settings** you choose how names appear, the scoreboard's style, colours, si
 ## More it can do
 
 - **Highlights**: render only your ★ rallies, or a **Highlight reel** of the ★ rallies of many matches.
-- **Clips**: one rally as a clip, as filmed or upright for Shorts and Reels.
+- **Clips**: right-click a rally under the video for its clip, as filmed or upright for Shorts and Reels, or clip every ★ rally of a match at once. Each match’s clips are in their own folder.
 - **Statistics**: the editor's Stats tab shows points won on serve, longest runs, rally lengths and a momentum chart.
 - **Corner view and magnifier**: enlarge part of the picture, such as the far court.
 - **Share YouTube links**: copy every link of a tournament or player, with results, ready to paste into a message.

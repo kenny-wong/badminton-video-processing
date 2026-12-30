@@ -3,6 +3,7 @@
 // edited video.
 
 import { h, fill, day, gamesView, openButtons, resultPill, when } from './dom.js';
+import { clipJobs, popupMenu } from './clip-jobs.js';
 import { api, waitJob } from './api.js';
 import { boardNames, teamName } from './shared/names.js';
 import { assumedStart, boardAt, firstShown, CAPS, checkResult, cleanFormat, cleanStart, defaultServer, gamesText, parseGames, RALLY_GAP, replay, startFor } from './shared/score.js';
@@ -538,6 +539,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     showTime();
   };
   timeline.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; // a right-click opens the rally's clip menu, without seeking
     timeline.setPointerCapture(e.pointerId);
     seekTo(e);
   });
@@ -1202,7 +1204,8 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
         return h('div', {
           class: `r ${r.winner ?? 'none'}${i === sel ? ' sel' : ''}${r.fav ? ' fav' : ''}${lane}`,
           style: { left: `${pct(r.start)}%`, width: `${((r.end - r.start) / span()) * 100}%` },
-          title: `Rally ${i + 1}${r.fav ? ' ★' : ''}${overlapText(i)}`,
+          title: `Rally ${i + 1}${r.fav ? ' ★' : ''}${overlapText(i)} · right-click for a clip`,
+          oncontextmenu: (e) => rallyMenu(e, r),
         });
       }), playhead);
     drawBounds();
@@ -1236,8 +1239,9 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     fill(scoreStrip, placed.map((t) => h('span', {
       class: `${t.gameEnd ? 'game' : ''} ${rallies[t.i].winner}`,
       style: { left: `${t.x}px`, top: `${t.row * 14}px` },
-      title: `Rally ${t.i + 1}`,
+      title: `Rally ${t.i + 1} · right-click for a clip`,
       onclick: () => select(t.i),
+      oncontextmenu: (e) => rallyMenu(e, rallies[t.i]),
     }, t.text)));
   }
 
@@ -1321,6 +1325,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
       return h('tr', {
         class: [i === sel ? 'sel' : '', r.winner ? '' : 'untagged', s && !s.counted && r.winner ? 'void' : '', s?.event === 'game' || s?.event === 'match' ? 'game-end' : ''].join(' '),
         onclick: (e) => { if (!e.target.closest('button')) select(i); },
+        oncontextmenu: (e) => rallyMenu(e, r),
       },
       h('td', {}, i + 1),
       h('td', { class: 'nowrap' }, clock(r.start)),
@@ -1619,28 +1624,67 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     h('button', { class: 'small', onclick: () => api(`/api/matches/${id}/reveal`, { method: 'POST', body: { highlights: true } }).catch((e) => say(e.message)) }, 'Show in folder')) : null);
   showHighlights(data.highlights.exists);
 
-  // ---- a clip of one rally, upright (following the shuttle) or as filmed ----
-  const clipBox = h('div');
+  // ---- rally clips, upright (following the shuttle) or as filmed ----
   const clipTarget = h('div', { class: 'small muted' });
   const clipIndex = () => (sel >= 0 ? sel : rallyAtOrBefore(video.currentTime));
   const showClipTarget = () => {
     const i = clipIndex();
     fill(clipTarget, i >= 0 ? `Rally ${i + 1} (${clock(rallies[i].start)}, ${Math.round(rallies[i].end - rallies[i].start)} s)${sel >= 0 ? ', selected' : ', at the playhead'}` : 'Select a rally, or play to one.');
   };
-  const makeClip = async (upright) => {
-    const i = clipIndex();
-    if (i < 0) return say('Select a rally first');
+  const clips = clipJobs({ api, runJob, errorNotice, say });
+  document.body.append(clips.el);
+  let closeMenu = () => {};
+  const clipOptions = () => ({ removeVoices: voicesBox.checked, cornerView: cornerViewBox.checked });
+  const showInFolder = (path) => h('button', { class: 'small', onclick: () => api('/api/reveal', { method: 'POST', body: { path } }).catch((e) => say(e.message)) }, 'Show in folder');
+  /** A clip of one rally: the one given, else the selected one or the one at the playhead. */
+  const makeClip = async (upright, rally = rallies[clipIndex()]) => {
+    if (!rally) return say('Select a rally first');
     clearTimeout(saveTimer);
     await save();
-    try {
-      const r = await runJob(clipBox, () => api(`/api/matches/${id}/clip`, { method: 'POST', body: { rally: i, upright, removeVoices: voicesBox.checked, cornerView: cornerViewBox.checked } }));
-      fill(clipBox, h('div', { class: 'notice ok row small' }, `Clip of rally ${i + 1}: ${r.seconds} s${r.upright ? (r.followed ? ', following the shuttle' : ', centred on the court') : ''}.`,
-        h('button', { class: 'small', onclick: () => api('/api/reveal', { method: 'POST', body: { path: r.path } }).catch((e) => say(e.message)) }, 'Show in folder')));
-      loadFiles();
-    } catch (err) {
-      fill(clipBox, errorNotice(err));
-    }
+    const i = rallies.indexOf(rally);
+    if (i < 0) return say('That rally has gone');
+    clips.add({
+      key: `${i}:${upright}`, title: `Rally ${i + 1} clip${upright ? ', upright' : ''}`,
+      start: () => api(`/api/matches/${id}/clip`, { method: 'POST', body: { rally: i, upright, ...clipOptions() } }),
+      done: (r) => {
+        loadFiles();
+        return h('div', { class: 'notice ok row small' }, `${r.seconds} s${r.upright ? (r.followed ? ', following the shuttle' : ', centred on the court') : ''}.`, showInFolder(r.path));
+      },
+    });
   };
+  /** A clip of every ★ rally of the match (all its games), into the match's own folder. */
+  const makeFavouriteClips = async (upright) => {
+    if (!unitGame && !rallies.some((r) => r.fav)) return say('Mark some favourite rallies first (☆ or H)');
+    clearTimeout(saveTimer);
+    await save();
+    clips.add({
+      key: `favourites:${upright}`, title: `★ rally clips${upright ? ', upright' : ''}`,
+      start: () => api(`/api/matches/${id}/clip`, { method: 'POST', body: { favourites: true, upright, ...clipOptions() } }),
+      done: (r) => {
+        loadFiles();
+        return h('div', { class: 'notice ok row small' },
+          `${r.clips} clip${r.clips === 1 ? '' : 's'}${r.games > 1 ? ` from ${r.games} games` : ''} in the match’s folder.${r.skipped ? ` ${r.skipped} left out: their video isn’t there.` : ''}`,
+          showInFolder(r.path));
+      },
+    });
+  };
+  function rallyMenu(e, rally) {
+    e.preventDefault();
+    closeMenu();
+    const i = rallies.indexOf(rally);
+    closeMenu = popupMenu(e.clientX, e.clientY, `Rally ${i + 1}${rally.fav ? ' ★' : ''} · ${clock(rally.start)}, ${Math.round(rally.end - rally.start)} s`, [
+      { label: 'Clip as filmed', run: () => makeClip(false, rally) },
+      { label: 'Upright 9:16 clip', run: () => makeClip(true, rally) },
+    ]);
+  }
+  function favouriteClipsMenu(e) {
+    closeMenu();
+    const box = e.currentTarget.getBoundingClientRect();
+    closeMenu = popupMenu(box.left, box.bottom + 4, unitGame ? '★ rallies of every game of this match' : '★ rallies of this match', [
+      { label: 'Clips as filmed', run: () => makeFavouriteClips(false) },
+      { label: 'Upright 9:16 clips', run: () => makeFavouriteClips(true) },
+    ]);
+  }
 
   // ---- this match's own scoreboard preset and corner, over Settings ----
   let boardStyle = match.boardStyle;
@@ -2088,18 +2132,20 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
           scoringRow('Match', 'Press M where the match starts and F where it finishes. Warm-up before and anything after are left out of rendering.', boundsBox))),
       card('Rallies', 'list',
         h('div', { class: 'row spread small' }, h('span', { class: 'muted' }, 'S starts a rally, A / B ends it.'),
-          h('button', {
-            class: 'small ghost', title: 'Remove every rally of this video (Ctrl+Z brings them back)',
-            onclick: () => {
-              if (!rallies.length) return say('No rallies to clear');
-              if (!confirm(`Remove all ${rallies.length} rallies? Ctrl+Z brings them back.`)) return;
-              remember();
-              rallies = [];
-              sel = -1;
-              changed();
-              say('All rallies removed');
-            },
-          }, icon('trash', 14), 'Clear all rallies')),
+          h('div', { class: 'row' },
+            h('button', { class: 'small', title: 'Make a clip of every ★ rally of this match, all in one folder. Right-click a single rally for its own clip.', onclick: favouriteClipsMenu }, icon('match-video', 14), 'Clip all ★'),
+            h('button', {
+              class: 'small ghost', title: 'Remove every rally of this video (Ctrl+Z brings them back)',
+              onclick: () => {
+                if (!rallies.length) return say('No rallies to clear');
+                if (!confirm(`Remove all ${rallies.length} rallies? Ctrl+Z brings them back.`)) return;
+                remember();
+                rallies = [];
+                sel = -1;
+                changed();
+                say('All rallies removed');
+              },
+            }, icon('trash', 14), 'Clear all rallies'))),
         h('p', { class: 'hint' }, 'Shift+A / Shift+B marks the winner and ★ favourite together. H toggles the star during or after a rally.'),
         listBox)),
     players: h('div', {}, card('Players', 'user', peopleBox)),
@@ -2132,11 +2178,12 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
         youtube.el,
         h('div', { class: 'row' }, ytInput, h('button', { onclick: saveYt }, 'Save link')),
         ytBox),
-      foldCard('clip', 'Clip of one rally', 'match-video',
+      foldCard('clip', 'Rally clips', 'match-video',
         clipTarget,
         h('div', { class: 'row' }, h('button', { class: 'small primary', onclick: () => makeClip(true) }, 'Upright 9:16 clip'), h('button', { class: 'small', onclick: () => makeClip(false) }, 'Clip as filmed')),
-        h('p', { class: 'hint' }, 'For Shorts, Reels or a message: the rally with the seconds from Settings either side and the scoreboard. Upright clips follow the shuttle once it has been tracked.'),
-        clipBox),
+        h('div', { class: 'subhead' }, unitGame ? 'Every ★ rally of the match, all games' : 'Every ★ rally of the match'),
+        h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => makeFavouriteClips(true) }, 'All ★, upright 9:16'), h('button', { class: 'small', onclick: () => makeFavouriteClips(false) }, 'All ★, as filmed')),
+        h('p', { class: 'hint' }, 'For Shorts, Reels or a message: each rally with the seconds from Settings either side and the scoreboard. Upright clips follow the shuttle once it has been tracked. A match’s clips share one folder under the tournament’s Clips. Right-click a rally under the video for its clip.')),
       foldCard('scoreboard', 'Scoreboard', 'scoreboard',
         h('div', { class: 'row small' }, lookSel, cornerSel),
         countryControls,
@@ -2233,6 +2280,8 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     if (commentTimer) saving.push(saveComment()); // a comment typed just before leaving is still saved
     window.removeEventListener('keydown', onKey);
     keysDialog.remove();
+    closeMenu();
+    clips.el.remove();
     clearTimeout(framesTimer);
     resized.disconnect();
     resizedPlayer.disconnect();
