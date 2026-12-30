@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.6.1', date: '2026-12-30', notes: [
+    'Editor: a download button beside a rendered video (the whole match, highlights or a clip) saves a copy named after its title.',
+  ] },
   { version: '2.6.0', date: '2026-12-30', notes: [
     'Editor: right-click a rally (its bar or score under the video, or its row in the list) to make a clip of it, as filmed or upright.',
     '“Clip all ★” makes a clip of every favourite rally of the match, all its games together.',

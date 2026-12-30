@@ -344,6 +344,10 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     class: 'ghost icon-only', hidden: true, 'aria-label': 'Delete this rendered video', onclick: () => deleteShown(),
     title: 'Delete this rendered video from the disk. The original video and the tagging stay, and it can be rendered again.',
   }, icon('trash'));
+  const downloadBtn = h('button', {
+    class: 'ghost icon-only', hidden: true, 'aria-label': 'Download this rendered video', onclick: () => downloadShown(),
+    title: 'Download a copy of this rendered video, named after its title. The one in the output folder stays as it is.',
+  }, icon('download'));
   // While the rally timeline is hidden (a cut render, highlights or a clip), a plain seek bar and jumps move through the video.
   const scrub = h('input', {
     type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Position in the video', title: 'Drag to move through the video',
@@ -763,6 +767,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     showing = file ? file.key : '';
     showSel.value = showing;
     deleteBtn.hidden = !file; // the original can't be deleted
+    downloadBtn.hidden = !file;
     video.pause();
     video.addEventListener('loadedmetadata', () => {
       onTimeline = !file || Math.abs(video.duration - (data.source.duration || 0)) < 0.5;
@@ -1798,6 +1803,11 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     else showSel.value = showing;
     youtube.setFiles(original ? [...files, original] : files);
   }
+  /** Saves a copy of the rendered file the player shows; the server names it after its title. */
+  function downloadShown() {
+    const file = files.find((f) => f.key === showing);
+    if (file) h('a', { href: `${file.url}&download=1`, download: '' }).click();
+  }
   /** Deletes the rendered file the player shows, switching back to the original first so Windows lets go of it. */
   async function deleteShown() {
     const file = files.find((f) => f.key === showing);
@@ -2226,7 +2236,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
         player,
         videoError,
         showNote,
-        h('div', { class: 'transport' }, playBtn, timeText, speedSel, muteBtn, expandBtn, insetBtn, insetControls, magnifierBtn, magnifierControls, favouriteBtn, showSel, deleteBtn,
+        h('div', { class: 'transport' }, playBtn, timeText, speedSel, muteBtn, expandBtn, insetBtn, insetControls, magnifierBtn, magnifierControls, favouriteBtn, showSel, downloadBtn, deleteBtn,
           h('span', { class: 'zoom' }, h('button', { class: 'ghost icon-only', title: 'Zoom out (−)', onclick: () => zoomBy(2) }, '−'), zoomText,
             h('button', { class: 'ghost icon-only', title: 'Zoom in (+)', onclick: () => zoomBy(0.5) }, '+'),
             h('button', { class: 'small', title: 'Whole video (0)', onclick: () => setView(0, duration()) }, 'Fit'))),

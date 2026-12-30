@@ -9,8 +9,9 @@ import { saveTournament } from '../lib/tournaments.js';
 import { parseMatches } from '../lib/schedule.js';
 import { loadMatch } from '../lib/pipeline.js';
 import { readSettings } from '../lib/settings.js';
-import { outputPath } from '../lib/naming.js';
+import { downloadName, outputPath } from '../lib/naming.js';
 import { clipOf, deleteRendered, renderedFile, renderedFiles, withSuffix } from '../lib/rendered.js';
+import { createApp } from '../server.js';
 import { PAGE } from './fixtures/be-pages.js';
 
 test('a suffix always fits YouTube’s 100 characters, the start of the title giving way', () => {
@@ -67,6 +68,43 @@ test('finished files: whole video with its .txt, highlights and rally clips, new
   const commented = renderedFiles(loaded, settings);
   assert.equal(commented.find((f) => f.key === 'video').description, 'Line 1\nLine 2\n\nGreat comeback in the second game.');
   assert.ok(commented.every((f) => f.description.endsWith('Great comeback in the second game.')));
+});
+
+test('a downloaded copy is named after the title, in characters Windows accepts', () => {
+  assert.equal(downloadName('Kent U15 · XD R1 · Amy Lee / Ben Ng v Cat Ho / Dan Wu · 21-18 21-19'), 'Kent U15 · XD R1 · Amy Lee & Ben Ng v Cat Ho & Dan Wu · 21-18 21-19.mp4');
+  assert.equal(downloadName('Highlights: Kent U15 · Lee/Ng v Ho/Wu'), 'Highlights - Kent U15 · Lee & Ng v Ho & Wu.mp4');
+  assert.equal(downloadName('Lee v Ho · rally 5', { upright: true }), 'Lee v Ho · rally 5 (upright).mp4');
+  assert.equal(downloadName('Why? "Cup" <2026>'), 'Why Cup 2026.mp4');
+});
+
+test('the player’s file is sent as a download under its title only when asked', async () => {
+  const db = openDb();
+  const out = mkdtempSync(join(tmpdir(), 'rendered-get-'));
+  db.prepare("INSERT INTO settings (key, value) VALUES ('outputFolder', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(out));
+  const tid = saveTournament(db, { beId: 'b997c3c5-38fb-4caf-a402-009664189ad6', badminfoId: null, name: 'Example', start: '2026-10-24', end: '2026-10-24', matches: parseMatches(PAGE, '20261024') });
+  const id = db.prepare('SELECT id FROM matches WHERE tournament_id = ? ORDER BY id LIMIT 1').get(tid).id;
+  const name = outputPath(loadMatch(db, id));
+  mkdirSync(join(out, name[0], name[1]), { recursive: true });
+  const video = join(out, name[0], name[1], name[2]);
+  writeFileSync(video, 'video');
+  writeFileSync(video.replace(/\.mp4$/, '.txt'), "Example · Amy's final / décider · 21-19\n\nLine");
+  db.prepare('UPDATE matches SET output_path = ? WHERE id = ?').run(video, id);
+  const app = { db, port: 0 };
+  const server = createApp(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  app.port = server.address().port;
+  try {
+    const url = `http://127.0.0.1:${app.port}/media/rendered/${id}?key=video`;
+    const played = await fetch(url);
+    assert.equal(played.headers.get('content-disposition'), null);
+    await played.arrayBuffer();
+    const saved = await fetch(`${url}&download=1`);
+    assert.equal(saved.headers.get('content-disposition'),
+      `attachment; filename="Example _ Amy's final & d_cider _ 21-19.mp4"; filename*=UTF-8''Example%20%C2%B7%20Amy%27s%20final%20%26%20d%C3%A9cider%20%C2%B7%2021-19.mp4`);
+    assert.equal(await saved.text(), 'video');
+  } finally {
+    server.close();
+  }
 });
 
 test('deleting a finished file: the whole video goes with its .txt and the match forgets it; unknown keys do nothing', async () => {

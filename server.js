@@ -14,6 +14,7 @@ import { labelGroupMatches } from './lib/group-rounds.js';
 import { oneGameToGameOne } from './lib/tagging.js';
 import { fail, idParam, serverError } from './lib/http.js';
 import { loadMatch, sourceFor } from './lib/pipeline.js';
+import { downloadName } from './lib/naming.js';
 import { renderedFile } from './lib/rendered.js';
 import { frameAt, hdrPreview, thumbnail } from './lib/thumbs.js';
 import { findTools } from './lib/ffmpeg.js';
@@ -168,7 +169,13 @@ function sendStatic(res, pathname) {
 }
 
 /** Streams a match's video, honouring Range requests so the player can seek. */
-function sendVideo(req, res, path) {
+/** A header that makes the browser save the response as a file of this name (RFC 6266). */
+function attachment(name) {
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${name.replace(/[^ !#-[\]-~]/g, '_')}"; filename*=UTF-8''${encoded}`;
+}
+
+function sendVideo(req, res, path, headers = {}) {
   const size = statSync(path).size;
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
   let start = 0;
@@ -188,6 +195,7 @@ function sendVideo(req, res, path) {
     'Content-Length': end - start + 1,
     ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
     'Cache-Control': 'no-store',
+    ...headers,
   });
   if (req.method === 'HEAD') return res.end();
   createReadStream(path, { start, end }).pipe(res);
@@ -288,7 +296,8 @@ export function createApp(app) {
         sendVideo(req, res, row.path);
         return;
       }
-      // A finished file of the match (whole video, highlights or a rally clip), for the editor's player.
+      // A finished file of the match (whole video, highlights or a rally clip), for the editor's player,
+      // and with &download=1 for its Download button: saved under the video's title.
       const rendered = /^\/media\/rendered\/(\d+)$/.exec(url.pathname);
       if (rendered && (req.method === 'GET' || req.method === 'HEAD')) {
         const loaded = loadMatch(app.db, idParam(rendered[1]));
@@ -297,7 +306,9 @@ export function createApp(app) {
           res.writeHead(404).end();
           return;
         }
-        sendVideo(req, res, file.path);
+        sendVideo(req, res, file.path, url.searchParams.has('download')
+          ? { 'Content-Disposition': attachment(downloadName(file.title, { upright: file.upright })) }
+          : {});
         return;
       }
       if (url.pathname.startsWith('/api/')) {

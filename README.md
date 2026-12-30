@@ -83,6 +83,8 @@ Open the **Export** tab and click **Render video**. The finished video goes into
 
 To upload, sign in to YouTube in the **YouTube** box on the same tab. Or use **Upload** on the tournament page, which also adds the video to the tournament's playlist.
 
+To keep or send a copy, choose the rendered video under the player and click the download button beside it. The copy is named after the video's title.
+
 ![Render options on the Export tab](docs/images/6-render.png)
 
 ### Choose the scoreboard's look
