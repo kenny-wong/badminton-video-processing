@@ -1,6 +1,10 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.6.2', date: '2026-12-30', notes: [
+    'Editor: the YouTube box shows what the chosen video was rendered with (cutting, scoreboard, cards, corner view, voices, size), for renders made from now on.',
+    'A “Download a copy” button there saves the chosen rendered video, as the download button under the player does.',
+  ] },
   { version: '2.6.1', date: '2026-12-30', notes: [
     'Editor: a download button beside a rendered video (the whole match, highlights or a clip) saves a copy named after its title.',
   ] },

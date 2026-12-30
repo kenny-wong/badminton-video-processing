@@ -7,6 +7,7 @@
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { icon } from './icons.js';
+import { renderSummary } from './shared/render-options.js';
 import { openOutside, youtubeSignIn } from './youtube-signin.js';
 
 const YOUTUBE_UPLOAD = 'https://www.youtube.com/upload'; // opens YouTube Studio's upload dialog
@@ -27,6 +28,7 @@ const TIPS = {
   byHand: 'Copies the title, opens YouTube’s upload page in Chrome and shows the file in Explorer, for you to drag across.',
   copyTitle: 'Puts the title on the clipboard again',
   copyDescription: 'Puts the description on the clipboard',
+  download: 'Download a copy of the chosen video, named after its title. The one in the output folder stays as it is.',
 };
 
 /** The upload choices (privacy, add to the tournament's playlist) last made in a YouTube box. */
@@ -165,6 +167,18 @@ export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded
     return h('div', { class: 'row small' }, h('span', { class: 'muted' }, 'Video'), sel);
   };
 
+  /** Under the chosen finished file: what it was rendered with, and a copy to download. */
+  const aboutFile = () => {
+    const f = current();
+    if (!f || f.kind === 'original') return null;
+    const s = renderSummary(f.options);
+    return h('div', { class: 'render-about small' },
+      s ? [h('div', { class: 'muted' }, 'Rendered with'), h('ul', {}, s.used.map((text) => h('li', {}, text))),
+        s.off.length ? h('div', { class: 'muted' }, `Not used: ${s.off.join(', ')}`) : null]
+        : f.kind === 'clip' ? null : h('div', { class: 'muted' }, 'Its render options weren’t noted: it was rendered before version 2.6.2.'),
+      h('div', { class: 'row' }, h('button', { class: 'small', title: TIPS.download, onclick: () => h('a', { href: `${f.url}&download=1`, download: '' }).click() }, icon('download', 14), 'Download a copy')));
+  };
+
   const copyArea = (label, text) => {
     const ta = h('textarea', { readonly: true, rows: label === 'Title' ? 2 : 6 }, text);
     return h('div', { class: 'copy-box' },
@@ -191,7 +205,7 @@ export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded
         : null;
     if (!any) return fill(el, account, h('p', { class: 'hint' }, 'Render the video first, then upload it from here.'), jobBox, resultBox, texts() ? fold('Title and description', texts()) : null);
     if (!yt.signedIn) {
-      return fill(el, account, fileSel(),
+      return fill(el, account, fileSel(), aboutFile(),
         h('div', { class: 'row small' }, handButton(true)),
         byHand ? handSteps() : h('p', { class: 'hint' }, 'Copies the title, opens YouTube’s upload page and shows the file in Explorer.'),
         jobBox, resultBox,
@@ -202,6 +216,7 @@ export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded
     const playlistBox = h('input', { type: 'checkbox', checked: prefs.playlist, disabled: busy, onchange: () => { prefs.playlist = playlistBox.checked; savePrefs(prefs); } });
     fill(el, account,
       fileSel(),
+      aboutFile(),
       h('div', { class: 'row small' }, privacySel),
       h('div', { class: 'small playlist-choice' }, h('label', { class: 'check', title: TIPS.playlist }, playlistBox, h('span', {}, playlistLabel(yt.playlist))),
         yt.playlist?.url ? h('a', { href: yt.playlist.url, target: '_blank', rel: 'noopener', title: 'Open the playlist on YouTube' }, 'open ↗') : null),

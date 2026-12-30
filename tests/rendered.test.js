@@ -50,10 +50,11 @@ test('finished files: whole video with its .txt, highlights and rally clips, new
   writeFileSync(join(folder, 'Clips', 'Someone else - rally 1.mp4'), 'x');
   utimesSync(video, new Date('2026-10-31T10:00:00Z'), new Date('2026-10-31T10:00:00Z'));
   utimesSync(clip, new Date('2026-10-31T11:00:00Z'), new Date('2026-10-31T11:00:00Z'));
-  db.prepare('UPDATE matches SET output_path = ? WHERE id = ?').run(video, id);
+  db.prepare('UPDATE matches SET output_path = ?, render_options = ? WHERE id = ?').run(video, JSON.stringify({ cut: true }), id);
   loaded = loadMatch(db, id);
 
   const files = renderedFiles(loaded, settings);
+  assert.deepEqual(files[1].options, { cut: true });
   assert.deepEqual(files.map((f) => [f.key, f.label]), [[`clip:${base} - rally 3 (upright).mp4`, 'Rally 3 clip, upright'], ['video', 'Whole match']]);
   assert.deepEqual([files[1].title, files[1].description], ['The title', 'Line 1\nLine 2']);
   assert.match(files[0].title, / · rally 3$/);

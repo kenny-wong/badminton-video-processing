@@ -735,6 +735,8 @@ kbd { font: 650 var(--fs-xs) ui-monospace, Consolas, monospace; border: 1px soli
 .upload-steps button { margin: 0 4px; }
 .youtube-panel { display: grid; gap: 10px; margin-bottom: 12px; }
 .youtube-panel .notice { margin: 0; }
+.render-about { display: grid; gap: 6px; }
+.render-about ul { margin: 0; padding-left: 20px; }
 .by-hand > summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; width: max-content; gap: 6px; }
 .by-hand > summary::before { content: '▸'; }
 .by-hand[open] > summary::before { content: '▾'; }
