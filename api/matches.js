@@ -31,7 +31,7 @@ import { nowIso } from '../lib/db.js';
 import { hdrPlayback, readSettings } from '../lib/settings.js';
 import { findTools } from '../lib/ffmpeg.js';
 import { renderedFile } from '../lib/rendered.js';
-import { copyPath, makeCopy, MODES } from '../lib/whatsapp.js';
+import { copyPath, makeCopy } from '../lib/whatsapp.js';
 import { findJob, jobView, startJob } from '../lib/jobs.js';
 import { describeOutput, loadMatch, matchFormat, renderMatch, sourceFor } from '../lib/pipeline.js';
 import { cleanFormat, cleanRallies, cleanStart } from '../public/shared/score.js';
@@ -358,21 +358,20 @@ export async function clip({ request, params, app }) {
   return json(jobView(job), 202);
 }
 
-/** POST /api/matches/:id/whatsapp { key, mode }: a job making a WhatsApp copy of a finished file (lib/whatsapp.js). */
+/** POST /api/matches/:id/whatsapp { key }: a job making a WhatsApp copy of a finished file (lib/whatsapp.js). */
 export async function whatsapp({ request, params, app }) {
   const loaded = load(app, params);
   if (!loaded) return fail(404, 'notFound', 'No such match');
   const { settings, tools: t } = tools(app);
   if (!t) return noFfmpeg();
-  const { key, mode } = (await readJson(request)) ?? {};
-  if (!MODES.includes(mode)) return fail(400, 'badInput', 'Choose which kind of copy');
+  const { key } = (await readJson(request)) ?? {};
   const file = typeof key === 'string' && renderedFile(loaded, settings, key);
   if (!file) return fail(404, 'notFound', 'That video isn’t there any more');
   const id = loaded.match.id;
-  const out = copyPath(settings, id, file.key, mode);
-  const job = startJob('whatsapp', `whatsapp:${id}:${mode}:${file.key}`, async (j, signal) => ({
-    ...(await makeCopy(t, file.path, out, mode, { signal, job: j })), path: out, mode,
-    url: `/media/rendered/${id}?key=${encodeURIComponent(file.key)}&wa=${mode}`,
+  const out = copyPath(settings, id, file.key);
+  const job = startJob('whatsapp', `whatsapp:${id}:${file.key}`, async (j, signal) => ({
+    ...(await makeCopy(t, file.path, out, { signal, job: j })), path: out,
+    url: `/media/rendered/${id}?key=${encodeURIComponent(file.key)}&wa=1`,
   }), { queue: 'files', label: `WhatsApp copy: ${matchLabel(loaded.match)}` });
   return json(jobView(job), 202);
 }

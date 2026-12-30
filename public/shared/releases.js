@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.7.1', date: '2026-12-30', notes: [
+    'The WhatsApp copy now uses the 180 MB WhatsApp for Windows allows: a match of up to about 14 minutes stays in 1080p. It is one copy, to attach as a video or as a Document.',
+  ] },
   { version: '2.7.0', date: '2026-12-30', notes: [
     'Download a finished video for WhatsApp, from either download button: as a video that plays in the chat (up to 720p, under 64 MB), or in full resolution and much smaller, to send as a Document.',
     'The copy is made first (a few minutes for a whole match), then saved where you choose. Asking again is instant until the video is rendered again.',

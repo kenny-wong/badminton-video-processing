@@ -85,7 +85,7 @@ To upload, sign in to YouTube in the **YouTube** box on the same tab. Or use **U
 
 To keep or send a copy, choose the finished video in the **YouTube** box and click **Download a copy**, or choose it under the player and click the download button beside it. The copy is named after the video's title. The box also lists what that video was rendered with: cutting, scoreboard, cards, corner view, voices and size.
 
-Either download button also makes a copy for **WhatsApp**: a video that plays in the chat (up to 720p, under 64 MB), or a full-resolution one, several times smaller than the render, to attach as a **Document** so WhatsApp doesn’t shrink it.
+Either download button also makes a copy for **WhatsApp**, under 180 MB and in as high a resolution as that allows (1080p for a match of up to about 14 minutes). Attach it with **Photos & videos** to play in the chat (WhatsApp may shrink it), or with **Document** so it arrives as it is.
 
 ![Render options on the Export tab](docs/images/6-render.png)
 

@@ -1817,19 +1817,18 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     closeMenu();
     closeMenu = popupMenu(box.left, box.bottom + 4, 'Download', [
       { label: `Full quality, as rendered (${megabytes(file.size)})`, run: () => saveAs(`${file.url}&download=1`) },
-      { label: 'WhatsApp video: plays in the chat (up to 720p, under 64 MB)', run: () => whatsappCopy(file, 'video') },
-      { label: 'WhatsApp document: full resolution, smaller file', run: () => whatsappCopy(file, 'document') },
+      { label: 'For WhatsApp: smaller copy (up to 1080p, under 180 MB)', run: () => whatsappCopy(file) },
     ]);
   }
-  function whatsappCopy(file, mode) {
+  function whatsappCopy(file) {
     clips.add({
-      key: `whatsapp:${mode}:${file.key}`, title: mode === 'video' ? 'WhatsApp video' : 'WhatsApp document', busy: 'That copy is already being made', stopped: 'Stopped.',
-      start: () => api(`/api/matches/${id}/whatsapp`, { method: 'POST', body: { key: file.key, mode } }),
+      key: `whatsapp:${file.key}`, title: 'WhatsApp copy', busy: 'That copy is already being made', stopped: 'Stopped.',
+      start: () => api(`/api/matches/${id}/whatsapp`, { method: 'POST', body: { key: file.key } }),
       done: (r) => {
         if (clips.el.isConnected) saveAs(r.url);
         return h('div', { class: 'stack small' },
           h('div', {}, `Ready: ${r.width}×${r.height}, ${megabytes(r.size)}`),
-          h('div', { class: 'muted' }, mode === 'video' ? 'In WhatsApp, attach it with “Photos & videos”.' : 'In WhatsApp, attach it with “Document”, so it arrives as it is.'),
+          h('div', { class: 'muted' }, 'In WhatsApp, attach it with “Photos & videos” to play in the chat (WhatsApp may shrink it), or with “Document” to arrive exactly as it is.'),
           h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => saveAs(r.url) }, 'Save again'), showInFolder(r.path)));
       },
     });

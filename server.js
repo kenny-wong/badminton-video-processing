@@ -15,7 +15,7 @@ import { oneGameToGameOne } from './lib/tagging.js';
 import { fail, idParam, serverError } from './lib/http.js';
 import { loadMatch, sourceFor } from './lib/pipeline.js';
 import { downloadName } from './lib/naming.js';
-import { copyIsFresh, copyName, copyPath, MODES } from './lib/whatsapp.js';
+import { copyIsFresh, copyName, copyPath } from './lib/whatsapp.js';
 import { renderedFile } from './lib/rendered.js';
 import { frameAt, hdrPreview, thumbnail } from './lib/thumbs.js';
 import { findTools } from './lib/ffmpeg.js';
@@ -308,15 +308,14 @@ export function createApp(app) {
           res.writeHead(404).end();
           return;
         }
-        // &wa=video|document: the WhatsApp copy of it, made beforehand by POST /api/matches/:id/whatsapp.
-        const wa = url.searchParams.get('wa');
-        if (wa) {
-          const copy = MODES.includes(wa) && copyPath(readSettings(app.db), loaded.match.id, file.key, wa);
-          if (!copy || !copyIsFresh(copy, file.path)) {
+        // &wa=1: the WhatsApp copy of it, made beforehand by POST /api/matches/:id/whatsapp.
+        if (url.searchParams.has('wa')) {
+          const copy = copyPath(readSettings(app.db), loaded.match.id, file.key);
+          if (!copyIsFresh(copy, file.path)) {
             res.writeHead(404).end();
             return;
           }
-          sendVideo(req, res, copy, { 'Content-Disposition': attachment(copyName(file.title, wa, { upright: file.upright })) });
+          sendVideo(req, res, copy, { 'Content-Disposition': attachment(copyName(file.title, { upright: file.upright })) });
           return;
         }
         sendVideo(req, res, file.path, url.searchParams.has('download')
