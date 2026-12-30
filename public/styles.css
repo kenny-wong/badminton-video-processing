@@ -569,6 +569,8 @@ tbody.match-group + tbody.match-group tr:first-child td { border-top: 2px solid 
 .keys-usual { display: none; }
 .editor.expanded .keys-usual { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin-top: 6px; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .editor.expanded.off-timeline .keys-usual { display: none; }
+/* Narrower than this the keys take a second line: the video gives up its height. */
+@media (max-width: 1239px) { .editor.expanded { --expanded-h: max(280px, calc(100vh - var(--head-h) - var(--editor-head-h, 0px) - 192px)); } }
 .player { background: #000; border-radius: var(--radius); overflow: hidden; position: relative; box-shadow: var(--shadow-lg); }
 .player video { display: block; width: 100%; max-height: 58vh; background: #000; }
 .player .flash {

@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.5.1', date: '2026-12-30', notes: [
+    'With the video expanded, the keys under the timeline now include , / . for one frame back / forward.',
+  ] },
   { version: '2.5.0', date: '2026-12-29', notes: [
     'Tournament page: “Render & upload” beside Render renders a video and then puts it on YouTube by itself, even if you leave the page.',
     '“Render and upload all” does it for every video that is ready, and uploads the ones already rendered that aren’t on YouTube yet.',
