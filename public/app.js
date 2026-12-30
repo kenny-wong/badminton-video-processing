@@ -41,7 +41,7 @@ import { filterLabel, filterOptions, optionCounts, passesFilters, progressOf, re
 import { updatedSince, versionAdvice } from './shared/version.js';
 import { backLinks, pageShown } from './nav.js';
 import { readPrefs as readUploadPrefs } from './youtube-panel.js';
-import { signinNotice } from './youtube-signin.js';
+import { signinNotice, youtubeStatus } from './youtube-signin.js';
 import { shareButton } from './share-dialog.js';
 
 const main = document.getElementById('app');
@@ -1551,7 +1551,8 @@ async function renderTournament(id, notice = null, who = null) {
             await api(`/api/tournaments/${id}`, { method: 'DELETE' });
             location.hash = '#/';
           },
-        }, icon('trash', 16), 'Remove tournament')))),
+        }, icon('trash', 16), 'Remove tournament'))),
+      youtubeStatus()),
     msg,
     notice,
     custom?.el,

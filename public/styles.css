@@ -355,6 +355,8 @@ a.pill:hover { filter: brightness(0.95); }
 
 /* ---------- Tournament page ---------- */
 .tournament-overview { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.youtube-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.youtube-status:empty { display: none; }
 .tournament-menu { position: relative; }
 .tournament-menu > summary { list-style: none; }
 .tournament-menu > summary::-webkit-details-marker { display: none; }

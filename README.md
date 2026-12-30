@@ -104,7 +104,7 @@ In **Settings** you choose how names appear, the scoreboard's style, colours, si
 ### Optional extras
 
 - **Shuttle tracking, player names on the video and voice removal**: set them up with one button in **Settings → Tracking tools**. They need an NVIDIA card and about 6 GB of space.
-- **Uploading straight to YouTube** needs your own Google Cloud project: turn on *YouTube Data API v3*, create an OAuth client of type **Desktop app**, and save its JSON as `client.json` in the `data\youtube` folder of the app's data (see below). Then use **Sign in to YouTube** in the editor's YouTube box.
+- **Uploading straight to YouTube** needs your own Google Cloud project: turn on *YouTube Data API v3*, create an OAuth client of type **Desktop app**, and save its JSON as `client.json` in the `data\youtube` folder of the app's data (see below). Then use **Sign in to YouTube** in the editor's YouTube box, or **Sign in** on a tournament page's button bar, which also shows whether you are signed in.
 
 ## Where things are kept
 

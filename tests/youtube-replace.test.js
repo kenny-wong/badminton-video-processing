@@ -353,3 +353,18 @@ test('Render and upload all uploads the rendered ones, follows the renders under
   rmSync(join(app.dataDir, 'youtube', 'token.json'));
   assert.equal((await renderUploadAll(all())).status, 401);
 });
+
+test('?check=1 asks Google whether the sign-in still works; one Google ended reads as signed out', async () => {
+  const { app } = setUp();
+  const file = join(app.dataDir, 'youtube', 'token.json');
+  const status = async (query) => (await onRequestGet({ request: new Request(`http://127.0.0.1/api/youtube${query}`), app })).json();
+  writeFileSync(file, JSON.stringify({ refreshToken: 'r', accessToken: 'old', expiresAt: 0 }));
+  await withFetch(async () => { throw new TypeError('fetch failed'); }, async () => {
+    assert.equal((await status('?check=1')).signedIn, true, 'offline: left as it was');
+  });
+  await withFetch(async () => jsonRes({ error: 'invalid_grant' }, 400), async () => {
+    assert.equal((await status('')).signedIn, true, 'without check, Google isn’t asked');
+    assert.equal((await status('?check=1')).signedIn, false);
+  });
+});
+

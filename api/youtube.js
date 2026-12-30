@@ -1,7 +1,8 @@
 // YouTube sign-in and upload.
 //
-// GET  /api/youtube?match=<id>: { ready, signedIn, channel, uploading: job, playlist: { title, exists, url } }
-//      (ready = the OAuth client file is there; playlist = where an upload of this match would go).
+// GET  /api/youtube?match=<id>: { ready, signedIn, signedInAt, channel, uploading: job, playlist: { title, exists, url } }
+//      (ready = the OAuth client file is there; playlist = where an upload of this match would go). With ?check=1,
+//      Google is asked whether the sign-in still works, and one it has ended counts as signed out.
 // POST /api/youtube/signin: { url } of Google's sign-in page; Google then sends the browser to
 // GET  /api/youtube/callback, which saves the sign-in and shows a page saying so.
 // POST /api/youtube/signout: forgets the sign-in.
@@ -49,11 +50,15 @@ const unsorted = new Map(); // tournament id -> the video last added to its play
 
 export async function onRequestGet({ request, app }) {
   const dir = dirOf(app);
+  const query = new URL(request.url).searchParams;
+  // accessToken() forgets a sign-in Google has ended; any other failure (offline) leaves it as it was.
+  if (query.has('check') && (await readToken(dir))?.refreshToken) await accessToken(dir).catch(() => {});
   const token = await readToken(dir);
-  const id = idParam(new URL(request.url).searchParams.get('match'));
+  const id = idParam(query.get('match'));
   return json({
     ready: Boolean(await readClient(dir)),
     signedIn: Boolean(token?.refreshToken),
+    signedInAt: token?.signedInAt ?? null,
     channel: token?.channel ?? null,
     uploading: id ? jobView(listJobs().find((j) => j.key.startsWith(jobKey(id, '')) && (j.status === 'running' || j.status === 'queued'))) ?? null : null,
     playlist: id && token?.refreshToken ? await playlistFor(dir, loadMatch(app.db, id)?.tournament) : null,

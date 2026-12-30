@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.5.2', date: '2026-12-30', notes: [
+    'The tournament page’s button bar shows whether you are signed in to YouTube, and has a Sign in button when you are not.',
+  ] },
   { version: '2.5.1', date: '2026-12-30', notes: [
     'With the video expanded, the keys under the timeline now include , / . for one frame back / forward.',
   ] },
