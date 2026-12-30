@@ -1,6 +1,10 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.7.0', date: '2026-12-30', notes: [
+    'Download a finished video for WhatsApp, from either download button: as a video that plays in the chat (up to 720p, under 64 MB), or in full resolution and much smaller, to send as a Document.',
+    'The copy is made first (a few minutes for a whole match), then saved where you choose. Asking again is instant until the video is rendered again.',
+  ] },
   { version: '2.6.2', date: '2026-12-30', notes: [
     'Editor: the YouTube box shows what the chosen video was rendered with (cutting, scoreboard, cards, corner view, voices, size), for renders made from now on.',
     'A “Download a copy” button there saves the chosen rendered video, as the download button under the player does.',

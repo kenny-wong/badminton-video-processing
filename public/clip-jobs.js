@@ -58,8 +58,8 @@ export function clipJobs({ api, runJob, errorNotice, say }) {
   const el = h('div', { class: 'clip-jobs', 'aria-live': 'polite' });
   const running = new Set();
 
-  async function add({ key, title, start, done }) {
-    if (running.has(key)) return say('That clip is already being made');
+  async function add({ key, title, start, done, busy = 'That clip is already being made', stopped = 'Stopped. Clips already finished are kept.' }) {
+    if (running.has(key)) return say(busy);
     running.add(key);
     let job = null;
     const body = h('div');
@@ -75,7 +75,7 @@ export function clipJobs({ api, runJob, errorNotice, say }) {
       });
       fill(body, done(result));
     } catch (err) {
-      fill(body, err.code === 'stopped' ? h('div', { class: 'small muted' }, 'Stopped. Clips already finished are kept.') : errorNotice(err));
+      fill(body, err.code === 'stopped' ? h('div', { class: 'small muted' }, stopped) : errorNotice(err));
     }
     running.delete(key);
     stop.hidden = true;

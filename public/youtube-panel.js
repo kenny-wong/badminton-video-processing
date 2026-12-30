@@ -28,7 +28,7 @@ const TIPS = {
   byHand: 'Copies the title, opens YouTube’s upload page in Chrome and shows the file in Explorer, for you to drag across.',
   copyTitle: 'Puts the title on the clipboard again',
   copyDescription: 'Puts the description on the clipboard',
-  download: 'Download a copy of the chosen video, named after its title. The one in the output folder stays as it is.',
+  download: 'Download a copy of the chosen video, as rendered or made smaller for WhatsApp. The one in the output folder stays as it is.',
 };
 
 /** The upload choices (privacy, add to the tournament's playlist) last made in a YouTube box. */
@@ -56,7 +56,7 @@ const madeAt = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', 
  * `preview` ({ title, description }) is shown before anything is rendered.
  * `onUploaded(url)` gets the link of each upload, which the match now keeps.
  */
-export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded }) {
+export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded, onDownload }) {
   const el = h('div', { class: 'youtube-panel' });
   let files = [];
   let chosen = null; // key of the file picked to upload
@@ -176,7 +176,7 @@ export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded
       s ? [h('div', { class: 'muted' }, 'Rendered with'), h('ul', {}, s.used.map((text) => h('li', {}, text))),
         s.off.length ? h('div', { class: 'muted' }, `Not used: ${s.off.join(', ')}`) : null]
         : f.kind === 'clip' ? null : h('div', { class: 'muted' }, 'Its render options weren’t noted: it was rendered before version 2.6.2.'),
-      h('div', { class: 'row' }, h('button', { class: 'small', title: TIPS.download, onclick: () => h('a', { href: `${f.url}&download=1`, download: '' }).click() }, icon('download', 14), 'Download a copy')));
+      h('div', { class: 'row' }, h('button', { class: 'small', title: TIPS.download, onclick: (e) => onDownload(f, e.currentTarget) }, icon('download', 14), 'Download a copy ▾')));
   };
 
   const copyArea = (label, text) => {

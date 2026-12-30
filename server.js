@@ -15,6 +15,7 @@ import { oneGameToGameOne } from './lib/tagging.js';
 import { fail, idParam, serverError } from './lib/http.js';
 import { loadMatch, sourceFor } from './lib/pipeline.js';
 import { downloadName } from './lib/naming.js';
+import { copyIsFresh, copyName, copyPath, MODES } from './lib/whatsapp.js';
 import { renderedFile } from './lib/rendered.js';
 import { frameAt, hdrPreview, thumbnail } from './lib/thumbs.js';
 import { findTools } from './lib/ffmpeg.js';
@@ -96,6 +97,7 @@ const ROUTES = [
   ['POST', '/api/matches/:id/youtube', youtube.upload],
   ['GET', '/api/matches/:id/rendered', youtube.renderedList],
   ['DELETE', '/api/matches/:id/rendered', youtube.renderedDelete],
+  ['POST', '/api/matches/:id/whatsapp', matches.whatsapp],
   ['GET', '/api/youtube', youtube.onRequestGet],
   ['POST', '/api/youtube/signin', youtube.signIn],
   ['GET', '/api/youtube/callback', youtube.callback],
@@ -304,6 +306,17 @@ export function createApp(app) {
         const file = loaded && renderedFile(loaded, readSettings(app.db), url.searchParams.get('key') ?? '');
         if (!file) {
           res.writeHead(404).end();
+          return;
+        }
+        // &wa=video|document: the WhatsApp copy of it, made beforehand by POST /api/matches/:id/whatsapp.
+        const wa = url.searchParams.get('wa');
+        if (wa) {
+          const copy = MODES.includes(wa) && copyPath(readSettings(app.db), loaded.match.id, file.key, wa);
+          if (!copy || !copyIsFresh(copy, file.path)) {
+            res.writeHead(404).end();
+            return;
+          }
+          sendVideo(req, res, copy, { 'Content-Disposition': attachment(copyName(file.title, wa, { upright: file.upright })) });
           return;
         }
         sendVideo(req, res, file.path, url.searchParams.has('download')

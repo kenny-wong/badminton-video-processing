@@ -2,7 +2,7 @@
 // end and winner from the keyboard, watch the score build up, and render the
 // edited video.
 
-import { h, fill, day, gamesView, openButtons, resultPill, when } from './dom.js';
+import { h, fill, day, gamesView, megabytes, openButtons, resultPill, when } from './dom.js';
 import { clipJobs, popupMenu } from './clip-jobs.js';
 import { api, waitJob } from './api.js';
 import { boardNames, teamName } from './shared/names.js';
@@ -346,7 +346,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
   }, icon('trash'));
   const downloadBtn = h('button', {
     class: 'ghost icon-only', hidden: true, 'aria-label': 'Download this rendered video', onclick: () => downloadShown(),
-    title: 'Download a copy of this rendered video, named after its title. The one in the output folder stays as it is.',
+    title: 'Download a copy of this rendered video, as rendered or made smaller for WhatsApp. The one in the output folder stays as it is.',
   }, icon('download'));
   // While the rally timeline is hidden (a cut render, highlights or a clip), a plain seek bar and jumps move through the video.
   const scrub = h('input', {
@@ -1762,6 +1762,7 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
   // ---- uploading: straight from the app once signed in to YouTube, or by hand ----
   const youtube = youtubePanel({
     id, preview: data.output, runJob, errorNotice, say,
+    onDownload: (file, button) => downloadMenu(file, button),
     onUploaded: (url) => { ytInput.value = url; drawYt(url, new Date().toISOString()); },
   });
   // ---- a comment on this match or game: at the end of its videos' YouTube descriptions ----
@@ -1803,10 +1804,35 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     else showSel.value = showing;
     youtube.setFiles(original ? [...files, original] : files);
   }
-  /** Saves a copy of the rendered file the player shows; the server names it after its title. */
+  /** Downloads the rendered file the player shows. */
   function downloadShown() {
     const file = files.find((f) => f.key === showing);
-    if (file) h('a', { href: `${file.url}&download=1`, download: '' }).click();
+    if (file) downloadMenu(file, downloadBtn);
+  }
+  /** The server names each download after the video's title. */
+  const saveAs = (url) => h('a', { href: url, download: '' }).click();
+  /** Under `button`: the finished file as it is, or a WhatsApp copy of it (made first, then saved). */
+  function downloadMenu(file, button) {
+    const box = button.getBoundingClientRect();
+    closeMenu();
+    closeMenu = popupMenu(box.left, box.bottom + 4, 'Download', [
+      { label: `Full quality, as rendered (${megabytes(file.size)})`, run: () => saveAs(`${file.url}&download=1`) },
+      { label: 'WhatsApp video: plays in the chat (up to 720p, under 64 MB)', run: () => whatsappCopy(file, 'video') },
+      { label: 'WhatsApp document: full resolution, smaller file', run: () => whatsappCopy(file, 'document') },
+    ]);
+  }
+  function whatsappCopy(file, mode) {
+    clips.add({
+      key: `whatsapp:${mode}:${file.key}`, title: mode === 'video' ? 'WhatsApp video' : 'WhatsApp document', busy: 'That copy is already being made', stopped: 'Stopped.',
+      start: () => api(`/api/matches/${id}/whatsapp`, { method: 'POST', body: { key: file.key, mode } }),
+      done: (r) => {
+        if (clips.el.isConnected) saveAs(r.url);
+        return h('div', { class: 'stack small' },
+          h('div', {}, `Ready: ${r.width}×${r.height}, ${megabytes(r.size)}`),
+          h('div', { class: 'muted' }, mode === 'video' ? 'In WhatsApp, attach it with “Photos & videos”.' : 'In WhatsApp, attach it with “Document”, so it arrives as it is.'),
+          h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => saveAs(r.url) }, 'Save again'), showInFolder(r.path)));
+      },
+    });
   }
   /** Deletes the rendered file the player shows, switching back to the original first so Windows lets go of it. */
   async function deleteShown() {
