@@ -271,12 +271,12 @@ test('a match of one game takes its video as Game 1: linking, suggestions, and a
     await call(`/api/matches/${gameOne().id}/videos`, 'PUT', { videoIds: [] });
     db.prepare('DELETE FROM matches WHERE parent_id = ?').run(oneGame);
     db.prepare('UPDATE videos SET match_id = ? WHERE id = 1').run(oneGame);
-    db.prepare(`UPDATE matches SET rallies = ?, server_set = 1, output_path = 'C:/out/x.mp4', youtube_url = 'https://youtu.be/dQw4w9WgXcQ', comment = 'Good one', favourite = 1 WHERE id = ?`)
+    db.prepare(`UPDATE matches SET rallies = ?, server_set = 1, output_path = 'C:/no-such-output/2026/Example/x.mp4', youtube_url = 'https://youtu.be/dQw4w9WgXcQ', comment = 'Good one', favourite = 1 WHERE id = ?`)
       .run(JSON.stringify(RALLIES), oneGame);
     assert.equal(oneGameToGameOne(db), 1);
     const g = matchFromRow(gameOne());
     assert.equal(video(1), g.id);
-    assert.deepEqual([g.rallies, g.serverSet, g.outputPath, g.youtubeUrl, g.comment], [RALLIES, true, 'C:/out/x.mp4', 'https://youtu.be/dQw4w9WgXcQ', 'Good one']);
+    assert.deepEqual([g.rallies, g.serverSet, g.outputPath, g.youtubeUrl, g.comment], [RALLIES, true, 'C:/no-such-output/2026/Example/x.mp4','https://youtu.be/dQw4w9WgXcQ', 'Good one']);
     const m = get(db, oneGame);
     assert.deepEqual([m.rallies, m.outputPath, m.youtubeUrl, m.comment, m.favourite], [[], null, null, '', true]); // the match keeps its star
     assert.equal(oneGameToGameOne(db), 0); // nothing more to move; the three-game match's video stays

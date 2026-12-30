@@ -1,6 +1,10 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.5.3', date: '2026-12-30', notes: [
+    'A rendered video whose file is gone (the PC crashed just after rendering, or the file was deleted) no longer says “Rendered”: Render is offered again. Renders made when the drive had another letter are found again and play. While the drive is unplugged, nothing changes.',
+    'A render is now fully written to the drive before the video counts as rendered.',
+  ] },
   { version: '2.5.2', date: '2026-12-30', notes: [
     'The tournament page’s button bar shows whether you are signed in to YouTube, and has a Sign in button when you are not.',
   ] },

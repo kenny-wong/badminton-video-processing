@@ -39,7 +39,7 @@ test('tournament stats: per favourite and for all favourites; tournaments withou
   addMatch(db, club, { teamA: ['Ben Ng'], teamB: ['Dan Wu'] });
   addMatch(db, club, { teamA: ['Eve Fox'], teamB: ['Gus Hay'] });
   db.prepare("INSERT INTO videos (path, size, modified_at, match_id) VALUES ('C:/v/a.mp4', 1, 'x', ?)").run(m1);
-  db.prepare("UPDATE matches SET output_path = 'C:/out/a.mp4' WHERE id = ?").run(m1);
+  db.prepare("UPDATE matches SET output_path = 'C:/no-such-output/2026/Example/a.mp4' WHERE id = ?").run(m1);
   const other = createCustom(db, { name: 'Elsewhere' }, '2026-11-01');
   addMatch(db, other, { teamA: ['Eve Fox'], teamB: ['Gus Hay'] });
 
