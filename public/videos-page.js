@@ -243,7 +243,7 @@ export async function renderTournamentVideos(main, id, ctx) {
       actions: (v) => [
         v.match ? h('button', { class: 'small', type: 'button', onclick: () => unlink(v) }, 'Unlink') : null,
         v.suggestion ? h('button', { class: 'small primary', type: 'button', onclick: () => linkOne(v) }, 'Link') : null,
-        !v.match && !v.suggestion && !v.missing ? h('a', { class: 'btn small', href: `#/t/${id}`, title: 'Choose its match or game on the tournament’s page' }, 'Choose match') : null,
+        !v.match && !v.missing ? h('a', { class: 'btn small', href: `#/t/${id}`, title: 'Choose its match or game on the tournament’s page' }, v.suggestion ? 'Choose another' : 'Choose match') : null,
       ],
     }) : h('p', { class: 'hint' }, folder.path ? 'No videos found yet. Scan the folder.' : 'No videos yet. Choose the folder they’re in.'));
 }

@@ -52,6 +52,8 @@ The app links each video to its match by when it was recorded. Anything it isn't
 
 Each match shows its result, its video (one for the whole match, or one per game) and how far it has got: **tagged**, **score ✓**, **rendered**, **YouTube**. The buttons on each row are the next step. Click **Open editor** to tag a video.
 
+A match without a video shows the one the app suggests. **Link video** takes it; **Review or change** (or **Choose video** when nothing is suggested) plays the unlinked videos so you can see which game each one is, and link the right one.
+
 ![Tournament page](docs/images/4-tournament.png)
 
 ### 5. Tag the rallies

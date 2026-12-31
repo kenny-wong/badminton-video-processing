@@ -10,7 +10,7 @@
 //   #/releases    release notes, from the header's version (releases-page.js)
 //   #/settings    folders, cutting, scoreboard, output
 
-import { h, fill, when, day, megabytes, ukDate, gamesView, openButtons, resultPill, leaguePill } from './dom.js';
+import { h, fill, when, day, megabytes, gamesView, openButtons, resultPill, leaguePill } from './dom.js';
 import { api, waitJob } from './api.js';
 import { analysisPanel } from './analysis-panel.js';
 import { plannerPanel } from './planner-panel.js';
@@ -43,6 +43,7 @@ import { backLinks, pageShown } from './nav.js';
 import { readPrefs as readUploadPrefs } from './youtube-panel.js';
 import { signinNotice, youtubeStatus } from './youtube-signin.js';
 import { shareButton } from './share-dialog.js';
+import { openVideoPicker } from './video-picker.js';
 
 const main = document.getElementById('app');
 let leaving = null; // cleanup for the current view (the editor's key handler, timers)
@@ -786,19 +787,45 @@ async function renderTournament(id, notice = null, who = null) {
     ondragstart: (e) => { e.dataTransfer.setData(VIDEO_TYPE, String(v.id)); e.dataTransfer.effectAllowed = 'link'; },
   }, icon('film', 14), videoLabel(v));
 
-  const choicesFor = (date) => {
-    const sameDay = free.filter((v) => v.recordedAt && ukDate(v.recordedAt) === date);
-    return sameDay.length ? sameDay : free;
+  // Choosing a video for a match or game: a box that plays each unlinked video before it's linked, with the
+  // suggested one first. From a match it can also go to one of its games.
+  const matchName = (m) => [m.time, m.draw, m.round].filter(Boolean).join(' · ');
+  const suggestedFor = new Map(suggestions.flatMap((s) => s.ids.map((v) => [v, s])));
+  const targetOf = (u) => {
+    const m = u.parent ?? u;
+    return {
+      unit: u.game ? `${m.id}:${u.game}` : `${m.id}:0`,
+      label: u.game ? `Game ${u.game}` : 'Whole match',
+      detail: u.game ? m.games?.[u.game - 1]?.join('-') : null,
+      suggested: suggestionOf(m, u.game ?? 0)?.ids[0] ?? null,
+      link: (videoId) => {
+        if (u.game) expandedGames.add(m.id); // its other games stay in view
+        link(u, [videoId]);
+      },
+    };
   };
-  const chooser = (u, date, placeholder = 'Choose video…') => {
-    const choices = choicesFor(date);
-    if (!choices.length) return h('span', { class: 'muted small' }, 'No video yet');
-    return h('select', {
-      class: 'video-chooser',
-      'aria-label': `Choose a video for the ${unitName(u)}`,
-      onchange: (e) => e.target.value && link(u, [Number(e.target.value)]),
-    }, h('option', { value: '' }, placeholder), choices.map((v) => h('option', { value: v.id }, videoLabel(v))));
+  const chooseVideo = (u) => {
+    const m = u.parent ?? u;
+    // From a match with no video yet: the whole match, or any of its games.
+    const targets = (u.parent ? [u] : [m, ...m.units.map((g) => ({ ...g, parent: m }))]).map(targetOf);
+    openVideoPicker({
+      about: h('div', { class: 'small' }, h('span', { class: 'muted' }, matchName(m)), h('div', {}, `${teamName(m.teamA)} v ${teamName(m.teamB)}`, m.games?.length ? [' · ', ...gamesView(m.games)] : null)),
+      date: m.date,
+      videos: free,
+      targets,
+      start: Math.max(0, targets.findIndex((t) => t.suggested)),
+      noteOf: (v, target) => {
+        const s = suggestedFor.get(v.id);
+        const other = s && `${s.matchId}:${s.game}` !== target.unit ? matches.find((x) => x.id === s.matchId) : null;
+        if (!other) return null;
+        const game = s.game ? `Game ${s.game}` : '';
+        return `Suggested for ${other.id === m.id ? game || 'the whole match' : [other.time, other.draw, game].filter(Boolean).join(' ')}`;
+      },
+    });
   };
+  const chooser = (u, label = 'Choose video…') => (free.length
+    ? h('button', { class: 'small', type: 'button', title: `Watch the unlinked videos and choose the one of this ${unitName(u)}`, onclick: () => chooseVideo(u) }, icon('film', 13), label)
+    : h('span', { class: 'muted small' }, 'No video yet'));
 
   const linkedCell = (u) => {
     const v = byId.get(u.videoIds[0]);
@@ -807,9 +834,9 @@ async function renderTournament(id, notice = null, who = null) {
       ? h('a', { class: 'btn small', href: `#/tools?split=${v.id}`, title: `This video holds all ${u.games.length} games: cut it into one video per game on the Tools page. Part 1 is linked to Game 1, part 2 to Game 2, and the original goes to the Recycle Bin.` }, icon('scissors', 13), 'Split')
       : null;
     // The same match may have been filmed a game at a time: another video makes this one Game 1's.
-    const addGame = !u.parent && (u.games?.length ?? 0) >= 2 && choicesFor(u.date).length
+    const addGame = !u.parent && (u.games?.length ?? 0) >= 2 && free.length
       ? h('div', { class: 'add-game', title: 'Filmed a game at a time? Choose Game 2’s video: the one above then becomes Game 1’s, and any further game gets its own place.' },
-        chooser({ parent: u, game: 2 }, u.date, 'Add Game 2 video…'))
+        chooser({ parent: u, game: 2 }, 'Add Game 2 video…'))
       : null;
     // The video (name, length) with Open editor and Unlink under it, as one block at the right: both act on
     // this video. Its next steps (Render, Upload) sit after its status labels instead (stepsOf).
@@ -990,7 +1017,7 @@ async function renderTournament(id, notice = null, who = null) {
   // A tagged score that differs from the result is still to tag: no Render here until it's fixed (as Render all).
   const unitStage = (u) => u.youtubeUrl && !reRendered(u) ? 'done' : u.outputPath ? 'upload' : isTagged(u) && u.check?.ok !== false ? 'render' : 'tag';
 
-  // A suggested video with its Link button.
+  // A suggested video: link it, or watch it first and choose another when it's wrong.
   const suggestedCell = (u, s) => {
     const v = byId.get(s.ids[0]);
     return h('div', { class: 'video-suggestion stack' },
@@ -998,7 +1025,9 @@ async function renderTournament(id, notice = null, who = null) {
         h('span', { class: 'muted' }, when(v?.recordedAt, { date: false }))),
       h('div', { class: 'video-file small', title: v?.name }, v?.name ?? 'Video'),
       s.lateMin && !s.game ? h('span', { class: 'small muted' }, `${Math.abs(s.lateMin)} min ${s.lateMin > 0 ? 'after' : 'before'} scheduled`) : null,
-      h('button', { class: 'small primary', onclick: () => link(u, s.ids) }, icon('link', 13), 'Link video'));
+      h('div', { class: 'row tight' },
+        h('button', { class: 'small primary', onclick: () => link(u, s.ids) }, icon('link', 13), 'Link video'),
+        chooser(u, 'Review or change…')));
   };
 
   const videoCell = (m) => {
@@ -1011,7 +1040,7 @@ async function renderTournament(id, notice = null, who = null) {
     if (games.length) {
       return h('div', { class: 'stack' },
         h('span', { class: 'small' }, h('span', { class: 'pill warn' }, 'Suggested'), ` ${games.length} game videos`),
-        h('button', {
+        h('div', { class: 'row tight' }, h('button', {
           class: 'small primary',
           onclick: async () => {
             try {
@@ -1021,15 +1050,15 @@ async function renderTournament(id, notice = null, who = null) {
               fill(msg, errorNotice(err));
             }
           },
-        }, `Link ${games.length === 2 ? 'both' : `all ${games.length}`}`));
+        }, `Link ${games.length === 2 ? 'both' : `all ${games.length}`}`), chooser(m, 'Review or change…')));
     }
-    return chooser(m, m.date);
+    return chooser(m);
   };
 
   const unitVideoCell = (u) => {
     if (u.videoIds.length) return linkedCell(u);
     const s = suggestionOf(u.parent, u.game);
-    return s ? suggestedCell(u, s) : chooser(u, u.parent.date);
+    return s ? suggestedCell(u, s) : chooser(u);
   };
 
   // A match's own YouTube link; for a match filmed game by game, once a game is uploaded, the tournament's playlist.

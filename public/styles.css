@@ -433,7 +433,6 @@ button.tournament-metric[aria-pressed="true"] { background: var(--accent-soft); 
 .tournament-matches .chance-cell { white-space: normal; overflow-wrap: anywhere; }
 .chance-meter { height: 4px; border-radius: 4px; margin-top: 7px; background: var(--side-b-soft); overflow: hidden; }
 .chance-meter span { display: block; height: 100%; background: var(--side-a); }
-.video-chooser { width: 100%; min-width: 0; max-width: 100%; font-size: var(--fs-sm); }
 .video-file { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .video-file > .video-name { overflow: hidden; text-overflow: ellipsis; }
 .video-file > .video-length { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-variant-numeric: tabular-nums; }
@@ -442,7 +441,6 @@ button.tournament-metric[aria-pressed="true"] { background: var(--accent-soft); 
 .video-actions .video-buttons { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .video-actions .unlink-video { color: var(--muted); padding-left: 5px; padding-right: 5px; }
 .video-suggestion { padding: 10px; background: var(--warn-bg); border-radius: var(--radius-sm); }
-.video-suggestion button { align-self: flex-start; width: fit-content; }
 .game-video-summary { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .tournament-table .match-games-row > td { padding: 0; }
 .match-games { border-top: 1px solid var(--border); }
@@ -844,6 +842,25 @@ dialog.keys-dialog::backdrop { background: rgb(0 0 0 / 45%); }
 dialog.keys-dialog .keys { margin-top: 12px; font-size: var(--fs-md); gap: 8px 22px; }
 /* Share YouTube links: the text to paste into a message. */
 .share-dialog .share-text { width: 100%; margin: 8px 0 10px; font: inherit; font-size: var(--fs-sm); line-height: 1.45; resize: vertical; }
+/* Choose a video for a match or game: the unlinked videos in a list, the chosen one playing beside it. */
+dialog.video-picker { width: min(1180px, calc(100vw - 32px)); }
+.video-picker .picker-about { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin: 10px 0 14px; }
+.video-picker .picker-body { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.video-picker .picker-list { display: grid; gap: 6px; max-height: 58vh; overflow-y: auto; padding: 2px; }
+.video-picker .picker-video { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.video-picker .picker-video:hover { background: var(--surface-2); }
+.video-picker .picker-video:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.video-picker .picker-video input { grid-row: span 2; accent-color: var(--accent); }
+.video-picker .picker-video .pill { grid-column: 2; justify-self: start; white-space: normal; }
+.video-picker .picker-when { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.video-picker .picker-name { overflow-wrap: anywhere; } /* whole: "… (court view)" tells two copies apart */
+.video-picker video { display: block; width: 100%; height: 58vh; background: #000; border-radius: var(--radius-sm); }
+@media (max-width: 760px) {
+  .video-picker .picker-body { grid-template-columns: minmax(0, 1fr); }
+  .video-picker .picker-player { order: -1; }
+  .video-picker .picker-list { max-height: none; }
+  .video-picker video { height: 38vh; }
+}
 .video-tray { display: flex; flex-wrap: wrap; gap: 6px; }
 .video-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px dashed var(--border-strong); cursor: grab; font-size: var(--fs-xs); }
 .video-chip:active { cursor: grabbing; }

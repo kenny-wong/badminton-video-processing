@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cleanParts, markerOf, mergedName, mergeProblems, mergeTime, overlaps, parseTime, shiftNameTime, snapStart, splitName, splitTime, timeText,
-  reRendered,
+  reRendered, sameDayFirst,
 } from '../public/shared/video-files.js';
 
 const START = Date.UTC(2026, 10, 1, 12, 12, 8); // recording started 12:12:08
@@ -98,4 +98,13 @@ test('reRendered: on YouTube and rendered since', () => {
   assert.equal(reRendered({ ...u, youtubeUrl: null }), false); // nothing on YouTube to replace
   assert.equal(reRendered({ ...u, outputPath: null }), false); // the render was deleted
   assert.equal(reRendered({ ...u, uploadedAt: null }), false);
+});
+
+test('the videos to choose from: the match’s day first, each group in recording order', () => {
+  const v = (name, recordedAt) => ({ name, recordedAt });
+  const videos = [v('late', '2026-12-30T18:19:00Z'), v('no time', null), v('early', '2026-12-30T18:15:00Z'), v('day before', '2026-12-29T10:00:00Z')];
+  const { day, others } = sameDayFirst(videos, '2026-12-30', (x) => x.recordedAt.slice(0, 10));
+  assert.deepEqual(day.map((x) => x.name), ['early', 'late']);
+  assert.deepEqual(others.map((x) => x.name), ['day before', 'no time']);
+  assert.equal(videos[0].name, 'late'); // the page's own list keeps its order
 });

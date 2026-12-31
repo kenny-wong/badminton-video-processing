@@ -13,6 +13,13 @@
 /** On YouTube, and rendered since: the finished file is newer than what's up there. Times are ISO-8601 UTC, so they compare as text. */
 export const reRendered = ({ outputPath, youtubeUrl, renderedAt, uploadedAt }) => Boolean(outputPath && youtubeUrl && renderedAt && uploadedAt && renderedAt > uploadedAt);
 
+/** The videos to choose from for a match: those recorded on its day, and the rest, each in recording order. `dayOf(video)` = "2026-12-30". */
+export function sameDayFirst(videos, date, dayOf) {
+  const sorted = [...videos].sort((x, y) => (x.recordedAt ?? '9').localeCompare(y.recordedAt ?? '9') || x.name.localeCompare(y.name));
+  const onDay = (v) => Boolean(v.recordedAt && dayOf(v) === date);
+  return { day: sorted.filter(onDay), others: sorted.filter((v) => !onDay(v)) };
+}
+
 export const MAX_PARTS = 3;
 export const MIN_PART = 1; // seconds
 

@@ -1,6 +1,10 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.8.0', date: '2026-12-31', notes: [
+    'Tournament page: a suggested video that’s wrong can be changed. “Review or change” beside Link video lists the unlinked videos and plays the one you click, so you see which game it is before linking it.',
+    '“Choose video” opens the same box, instead of a list of file names. From a match you can link to the whole match or to one of its games.',
+  ] },
   { version: '2.7.3', date: '2026-12-31', notes: [
     'Tournaments page: “Import a tournament” and “To do” each have a Hide button. Only the heading stays, with Get latest tournaments and the to-do counts, and the choice is remembered.',
   ] },
