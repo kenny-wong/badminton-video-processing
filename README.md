@@ -34,7 +34,7 @@ Or click **Get latest tournaments**: it brings in every tournament the players o
 
 Not on those sites? Type a name and click **Make tournament**, then add the matches yourself.
 
-The **To do** list shows what's left: videos to tag, to render and to upload.
+The **To do** list shows what's left: videos to tag, to render and to upload. **Hide** folds it, or the import box, down to its heading.
 
 The buttons above the list filter it by **age group**, **grade** (Bronze, Silver, Gold and so on) and **players**. You can choose several in each row.
 

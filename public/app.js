@@ -410,13 +410,15 @@ async function renderHome() {
       h('span', { class: 'todo-tournament' }, m.tournament),
       h('span', { class: 'todo-rallies' }, m.rallies ? `${m.tagged}/${m.rallies} rallies` : '')));
   };
+  const todoFold = homeFold('todo', 'To do');
   const todoBox = todo.counts.tag + todo.counts.render + todo.counts.upload + todo.unlinked
     ? h('div', { class: 'card stack' },
       h('div', { class: 'row spread' }, h('h3', { class: 'card-title' }, icon('check'), 'To do'),
         h('div', { class: 'row tight' }, STAGES.map((s) => stageTag(s, `${s[1]}: ${todo.counts[s[0]]}`)),
-          h('span', { class: 'small muted' }, `${todo.counts.done} filmed match${todo.counts.done === 1 ? '' : 'es'} on YouTube`))),
-      todo.unlinked ? h('div', { class: 'notice warn small' }, `${todo.unlinked} video${todo.unlinked === 1 ? ' isn’t' : 's aren’t'} linked to a match. `, h('a', { href: '#/videos' }, 'See videos')) : null,
-      h('ul', { class: 'todo-list' }, STAGES.flatMap((s) => todo[s[0]].map((m) => todoItem(m, s)))))
+          h('span', { class: 'small muted' }, `${todo.counts.done} filmed match${todo.counts.done === 1 ? '' : 'es'} on YouTube`),
+          todoFold.button)),
+      todoFold.body(todo.unlinked ? h('div', { class: 'notice warn small' }, `${todo.unlinked} video${todo.unlinked === 1 ? ' isn’t' : 's aren’t'} linked to a match. `, h('a', { href: '#/videos' }, 'See videos')) : null,
+      h('ul', { class: 'todo-list' }, STAGES.flatMap((s) => todo[s[0]].map((m) => todoItem(m, s))))))
     : null;
 
   const setup = (!settings.videoFolders.length && !tournaments.some((t) => t.videoFolder)) || !favs.length;
@@ -560,6 +562,7 @@ async function renderHome() {
     ]);
   };
   drawList();
+  const importFold = homeFold('import', 'Import a tournament');
   fill(main,
     tournamentHero(tournaments),
     setup ? h('div', { class: 'card setup-card' }, h('div', {},
@@ -572,14 +575,14 @@ async function renderHome() {
       h('img', { class: 'setup-art', src: 'visual-kit/shuttle-video.png', alt: '', width: 190, height: 175, loading: 'lazy', onerror: dropMissing })) : null,
     h('div', { class: 'home-grid' },
       h('div', { class: 'card stack' },
-        h('div', { class: 'row spread' }, h('h3', { class: 'card-title' }, icon('import'), 'Import a tournament'), latest.button),
+        h('div', { class: 'row spread' }, h('h3', { class: 'card-title' }, icon('import'), 'Import a tournament'), h('div', { class: 'row tight' }, latest.button, importFold.button)),
         latest.hint,
         latest.box,
-        form,
+        importFold.body(form,
         h('p', { class: 'hint' }, 'Re-importing the same tournament updates times, courts and results, and keeps your tagging.'),
         h('div', { class: 'small muted' }, 'Not on badminfo or Badminton England? Make your own and add its matches by hand:'),
         customForm,
-        importMsg),
+        importMsg)),
       h('div', { class: 'card stack' },
         h('div', { class: 'row spread' }, h('h3', { class: 'card-title' }, icon('match-video'), 'Phone videos'), scanBtn),
         h('p', { class: 'hint' }, 'Each tournament has its own video folder: choose it on the ', h('a', { href: '#/videos' }, 'Videos tab'), '. Scanning looks in all of them', settings.videoFolders.length ? `, and in ${settings.videoFolders.join(' · ')}` : '', '.'),
@@ -591,6 +594,43 @@ async function renderHome() {
     tournaments.length ? h('div', { class: 'card tournament-filters' },
       filterRow('ages', 'Age group'), filterRow('grades', 'Grade'), filterRow('players', 'Players', allFavs)) : null,
     list);
+}
+
+// The Tournaments page's sections hidden with their Hide button, per device: { import?: true, todo?: true }.
+const HOME_HIDDEN_KEY = 'badminton-video:home-hidden:v1';
+function readHomeHidden() {
+  try {
+    return JSON.parse(localStorage.getItem(HOME_HIDDEN_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** A Hide / Show button for a card, and `body(...children)` wrapping what it hides; the card's heading stays. */
+function homeFold(key, title) {
+  let hidden = readHomeHidden()[key] === true;
+  const box = h('div', { class: 'stack', id: `home-${key}` });
+  const button = h('button', {
+    type: 'button',
+    class: 'small',
+    'aria-controls': box.id,
+    onclick: () => {
+      hidden = !hidden;
+      try {
+        localStorage.setItem(HOME_HIDDEN_KEY, JSON.stringify({ ...readHomeHidden(), [key]: hidden }));
+      } catch { /* storage blocked: the choice lasts until the page is drawn again */ }
+      show();
+    },
+  });
+  const show = () => {
+    box.hidden = hidden;
+    button.textContent = hidden ? 'Show' : 'Hide';
+    button.setAttribute('aria-expanded', String(!hidden));
+    button.setAttribute('aria-label', `${button.textContent} ${title}`);
+    button.title = hidden ? `Show “${title}” again` : `Hide “${title}”, leaving only its heading`;
+  };
+  show();
+  return { button, body: (...children) => fill(box, ...children) };
 }
 
 // The Tournaments page's filters, per device. HOME_PLAYER_KEY held its one player choice before 2.4.0.

@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.7.3', date: '2026-12-31', notes: [
+    'Tournaments page: “Import a tournament” and “To do” each have a Hide button. Only the heading stays, with Get latest tournaments and the to-do counts, and the choice is remembered.',
+  ] },
   { version: '2.7.2', date: '2026-12-31', notes: [
     'Rendered videos keep 10 seconds after the last rally of each game, for the celebration and the handshake, instead of cutting as quickly as after any other rally. Change it in Settings → Cutting.',
   ] },
