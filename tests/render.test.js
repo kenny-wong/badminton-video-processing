@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { chapterLines, chapterMetadata, chapters, concatLine, DEFAULT_CUT, INTERVAL_PAD, joinArgs, outputFps, outputLength, partArgs, plan, toOutput, withBreaks } from '../lib/render.js';
+import { chapterLines, chapterMetadata, chapters, concatLine, DEFAULT_CUT, GAME_END_PAD, INTERVAL_PAD, joinArgs, outputFps, outputLength, partArgs, plan, toOutput, withBreaks, withGameEnds } from '../lib/render.js';
+import { cleanSettings } from '../lib/settings.js';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { replay } from '../public/shared/score.js';
@@ -125,4 +126,33 @@ test('the interval’s break: 4 s kept after the rally reaching it and before th
   // Never less than the usual seconds, and 0 turns it off.
   assert.equal(plan(withBreaks(rallies, steps, 1), 1000, { pre: 2, post: 2 }).find((p) => p.start <= 200 && p.end >= 210).end, 212);
   assert.equal(withBreaks(rallies, steps, 0), rallies);
+});
+
+test('the last rally of each game keeps more after it, the others the usual seconds', () => {
+  assert.equal(GAME_END_PAD, 10);
+  // Two games to 21-0, a rally every 20 s, then a stray rally after the match.
+  const rallies = Array.from({ length: 43 }, (_, i) => ({ start: i * 20, end: i * 20 + 10, winner: 'a' }));
+  const { steps } = replay(rallies, { points: 21, cap: 30, bestOf: 3 }, 'a');
+  assert.deepEqual([steps[20].event, steps[41].event], ['game', 'match']);
+  const padded = withGameEnds(rallies, steps, 5);
+  assert.deepEqual(padded.flatMap((r, i) => (r.post === undefined ? [] : [[i, r.post]])), [[20, 5], [41, 5]]);
+  assert.equal(rallies[20].post, undefined); // the rallies themselves untouched
+  const cut = { pre: 1.5, post: 1.5, mergeGap: 1 };
+  const endOf = (list, t, more) => plan(list, 1000, { ...cut, ...more }).find((p) => p.start <= t && p.end >= t).end;
+  assert.equal(endOf(padded, 410), 415);
+  assert.equal(endOf(padded, 830), 835);
+  assert.equal(endOf(padded, 390), 391.5);
+  assert.equal(endOf(padded, 830, { to: 832 }), 832); // the marked match end still bounds it
+  assert.equal(endOf(withGameEnds(rallies, steps, 1), 410), 411.5); // never less than the usual seconds
+  assert.equal(withGameEnds(rallies, steps, 0), rallies);
+  // A video of one game ends with that game, and the interval's break stays longer too.
+  const one = replay(rallies.slice(0, 21), { points: 21, cap: 30, bestOf: 3 }, 'a', null, { oneGame: true }).steps;
+  const both = withGameEnds(withBreaks(rallies.slice(0, 21), one, 4), one, 5);
+  assert.deepEqual([both[10].post, both[11].pre, both[20].post], [4, 4, 5]);
+});
+
+test('the seconds after a game are a setting from 0 to 30', () => {
+  assert.equal(cleanSettings({}).gameEndPad, 10);
+  assert.equal(cleanSettings({ gameEndPad: 0 }).gameEndPad, 0);
+  assert.equal(cleanSettings({ gameEndPad: 31 }).gameEndPad, 10);
 });

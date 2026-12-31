@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.7.2', date: '2026-12-31', notes: [
+    'Rendered videos keep 10 seconds after the last rally of each game, for the celebration and the handshake, instead of cutting as quickly as after any other rally. Change it in Settings → Cutting.',
+  ] },
   { version: '2.7.1', date: '2026-12-30', notes: [
     'The WhatsApp copy now uses the 180 MB WhatsApp for Windows allows: a match of up to about 14 minutes stays in 1080p. It is one copy, to attach as a video or as a Document.',
   ] },
