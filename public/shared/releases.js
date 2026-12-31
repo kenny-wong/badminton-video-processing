@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.8.3', date: '2026-12-31', notes: [
+    'Settings → Downloads: choose a folder for downloaded videos and pictures. They are saved there at once, without the Save box, or tick the option to keep being asked, starting in that folder.',
+  ] },
   { version: '2.8.2', date: '2026-12-31', notes: [
     'The WhatsApp copy opens with one card: the video’s own title card, there from the first frame for the chat preview. The extra result card of 2.8.1 is gone.',
   ] },

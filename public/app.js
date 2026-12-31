@@ -1747,6 +1747,19 @@ async function renderSettings() {
   const lines = (v) => v.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   const folders = h('textarea', { id: 'folders', placeholder: 'C:\\Users\\you\\Pictures\\Phone\\Badminton' }, s.videoFolders.join('\n'));
   const output = h('input', { type: 'text', id: 'output', class: 'grow', value: s.outputFolder });
+  const downloads = h('input', { type: 'text', id: 'downloads', class: 'grow', value: s.downloadFolder, placeholder: 'Ask each time', spellcheck: 'false' });
+  const downloadAsk = h('input', { type: 'checkbox', id: 'download-ask', checked: s.downloadAsk });
+  const browseDownloads = h('button', {
+    type: 'button', class: 'small',
+    onclick: async () => {
+      try {
+        const { path } = await api('/api/pick-folder', { method: 'POST', body: { start: downloads.value, purpose: 'download' } });
+        if (path) downloads.value = path;
+      } catch (err) {
+        fill(msg, errorNotice(err));
+      }
+    },
+  }, 'Browse…');
   const ffmpeg = h('input', { type: 'text', id: 'ffmpeg', class: 'grow', value: s.ffmpegFolder, placeholder: 'Found by itself' });
   const analysisFolder = h('input', { type: 'text', id: 'analysis-folder', class: 'grow', value: s.analysisFolder });
   const analysis = analysisPanel({ folder: analysisFolder, progressBar, errorNotice });
@@ -1946,7 +1959,7 @@ async function renderSettings() {
         try {
           const saved = await api('/api/settings', {
             method: 'PUT',
-            body: { videoFolders: lines(folders.value), outputFolder: output.value, ffmpegFolder: ffmpeg.value, analysisFolder: analysisFolder.value, pre: Number(pre.value), post: Number(post.value), intervalPad: Number(intervalPad.value), gameEndPad: Number(gameEndPad.value), rallyGap: Number(rallyGap.value),
+            body: { videoFolders: lines(folders.value), outputFolder: output.value, downloadFolder: downloads.value, downloadAsk: downloadAsk.checked, ffmpegFolder: ffmpeg.value, analysisFolder: analysisFolder.value, pre: Number(pre.value), post: Number(post.value), intervalPad: Number(intervalPad.value), gameEndPad: Number(gameEndPad.value), rallyGap: Number(rallyGap.value),
               nameStyle: { singles: singlesSel.value, doubles: doublesSel.value }, board: readBoard(),
               logo: readLogo(), cards: { title: cardTitle.checked, end: cardEnd.checked, seconds: Number(cardSeconds.value), stats: cardStats.checked },
               description: Object.fromEntries(Object.entries(describe).map(([k, c]) => [k, c.input.checked])),
@@ -1968,6 +1981,10 @@ async function renderSettings() {
         h('div', { class: 'row' }, output),
         h('div', { class: 'stack small' }, h('div', { class: 'muted' }, 'The YouTube description also gives (from badminfo, for badminfo imports):'),
           Object.entries(describe).map(([k, c]) => h('label', { class: 'row', for: `desc-${k}` }, c.input, c.label)))),
+      section('Downloads', 'Where the desktop app saves a copy you download: a rendered video, its WhatsApp copy or a chart picture.',
+        h('div', { class: 'row' }, h('label', { for: 'downloads' }, 'Folder'), downloads, browseDownloads),
+        h('label', { class: 'row', for: 'download-ask' }, downloadAsk, 'Still ask where to save each file, starting in this folder'),
+        h('p', { class: 'hint' }, 'Empty asks each time. With a folder, a file is saved there at once and never overwrites another; if the folder’s drive isn’t connected, you’re asked. In a web browser, the browser’s own download setting applies instead.')),
       section('Scoreboard names', 'How players’ names appear on the scoreboard. Two players who would look the same get an initial added.',
         h('div', { class: 'row' }, h('label', { for: 'names-singles' }, 'Singles'), singlesSel, h('label', { for: 'names-doubles' }, 'Doubles'), doublesSel),
         example),
@@ -2030,6 +2047,18 @@ async function renderSettings() {
     h('div', { class: 'row', style: { marginTop: '8px' } }, saveBtn),
     msg));
 }
+
+// ---------- Downloads ----------
+
+// The desktop app saved a download without asking (Settings → Downloads): say where.
+addEventListener('bv-downloaded', ({ detail: { path, ok } }) => {
+  const state = h('span', {}, ok ? `Saved to ${path}` : `The download didn’t finish: ${path}`);
+  const note = h('div', { class: `notice row small download-note ${ok ? 'ok' : 'bad'}`, role: 'status' }, state,
+    ok ? h('button', { class: 'small', onclick: () => api('/api/reveal', { method: 'POST', body: { path } }).catch((e) => { state.textContent = e.message; }) }, 'Show in folder') : null,
+    h('button', { class: 'small', onclick: () => note.remove() }, 'Close'));
+  document.querySelector('.download-note')?.remove();
+  document.body.append(note);
+});
 
 // ---------- Router ----------
 

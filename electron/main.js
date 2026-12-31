@@ -9,10 +9,12 @@
 import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { linkAction, openAction, windowKey } from './links.js';
 import { createUpdater, updatesFolder } from '../lib/app-update.js';
+import { downloadTarget } from '../lib/downloads.js';
+import { readSettings } from '../lib/settings.js';
 
 const NAME = 'Badminton Video';
 // 8791 is `npm start`'s, so the installed app and a development copy can run side by side.
@@ -43,7 +45,27 @@ function freePort(port, tries = 20) {
   });
 }
 
-function openWindow(address, listJobs) {
+/** Downloads go where Settings → Downloads says; the page is told where one saved without asking went. */
+function saveDownloads(contents, db) {
+  const writing = new Set();
+  contents.session.on('will-download', (event, item) => {
+    const { ask, path } = downloadTarget(readSettings(db), basename(item.getFilename()), writing);
+    if (ask) {
+      if (path) item.setSaveDialogOptions({ defaultPath: path });
+      return;
+    }
+    item.setSavePath(path);
+    writing.add(path.toLowerCase());
+    item.once('done', (_, state) => {
+      writing.delete(path.toLowerCase());
+      if (contents.isDestroyed()) return;
+      const detail = JSON.stringify({ path, ok: state === 'completed' });
+      contents.executeJavaScript(`dispatchEvent(new CustomEvent('bv-downloaded', { detail: ${detail} }))`).catch(() => {});
+    });
+  });
+}
+
+function openWindow(address, listJobs, db) {
   const origin = new URL(address).origin;
   // The installed app takes its icon from the .exe; a development copy uses the yellow one.
   const icon = fileURLToPath(new URL('../build/icon-dev.png', import.meta.url));
@@ -54,6 +76,7 @@ function openWindow(address, listJobs) {
     icon: !app.isPackaged && existsSync(icon) ? icon : undefined,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
+  saveDownloads(win.webContents, db);
   win.webContents.setWindowOpenHandler(({ url }) => {
     const action = openAction(url, origin);
     if (action === 'browser') shell.openExternal(url);
@@ -114,13 +137,14 @@ async function start() {
       app.relaunch();
       app.exit(0);
     },
-    // Windows' folder dialog, for a tournament's video folder.
-    pickFolder: async (start) => {
-      const r = await dialog.showOpenDialog(win, { title: 'Choose the folder with this tournament’s videos', defaultPath: start, properties: ['openDirectory'] });
+    // Windows' folder dialog, for a tournament's video folder or the download folder.
+    pickFolder: async (start, purpose) => {
+      const title = purpose === 'download' ? 'Choose where downloads are saved' : 'Choose the folder with this tournament’s videos';
+      const r = await dialog.showOpenDialog(win, { title, defaultPath: start, properties: ['openDirectory'] });
       return r.canceled ? null : r.filePaths[0] ?? null;
     },
     update,
-    onListening: (address) => openWindow(address, listJobs),
+    onListening: (address) => openWindow(address, listJobs, db),
   });
   if (updates) {
     updater = createUpdater({ dir: updates, current: app.getVersion(), db, dataDir });

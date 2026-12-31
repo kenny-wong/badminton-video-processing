@@ -85,7 +85,7 @@ Open the **Export** tab and click **Render video**. The finished video goes into
 
 To upload, sign in to YouTube in the **YouTube** box on the same tab. Or use **Upload** on the tournament page, which also adds the video to the tournament's playlist.
 
-To keep or send a copy, choose the finished video in the **YouTube** box and click **Download a copy**, or choose it under the player and click the download button beside it. The copy is named after the video's title. The box also lists what that video was rendered with: cutting, scoreboard, cards, corner view, voices and size.
+To keep or send a copy, choose the finished video in the **YouTube** box and click **Download a copy**, or choose it under the player and click the download button beside it. The copy is named after the video's title. **Settings → Downloads** sets a folder to save downloads in without being asked. The box also lists what that video was rendered with: cutting, scoreboard, cards, corner view, voices and size.
 
 Either download button also makes a copy for **WhatsApp**, under 180 MB and in as high a resolution as that allows (1080p for a match of up to about 14 minutes). Attach it with **Photos & videos** to play in the chat (WhatsApp may shrink it), or with **Document** so it arrives as it is.
 

@@ -159,12 +159,12 @@ const pickWithWindows = (start) => new Promise((resolve, reject) => {
 
 let picking = false;
 export async function pickFolder({ request, app }) {
-  const start = (await readJson(request))?.start;
+  const { start, purpose } = (await readJson(request)) ?? {};
   if (picking) return fail(409, 'picking', 'The folder window is already open: look behind this window');
   picking = true;
   try {
     const from = typeof start === 'string' && start && await isFolder(start) ? start : undefined;
-    return json({ path: await (app.pickFolder ?? pickWithWindows)(from) ?? null });
+    return json({ path: await (app.pickFolder ?? pickWithWindows)(from, purpose) ?? null });
   } finally {
     picking = false;
   }

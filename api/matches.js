@@ -26,7 +26,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { normalize } from 'node:path';
+import { join, normalize, sep } from 'node:path';
 import { fail, idParam, json, readJson } from '../lib/http.js';
 import { nowIso } from '../lib/db.js';
 import { hdrPlayback, readSettings } from '../lib/settings.js';
@@ -382,10 +382,12 @@ export async function whatsapp({ request, params, app }) {
 
 export async function revealPath({ request, app }) {
   const body = (await readJson(request)) ?? {};
-  const root = normalize(readSettings(app.db).outputFolder).toLowerCase();
+  const { outputFolder, downloadFolder } = readSettings(app.db);
+  const root = normalize(outputFolder).toLowerCase();
+  const downloads = downloadFolder ? join(normalize(downloadFolder), sep).toLowerCase() : null;
   const path = typeof body.path === 'string' ? normalize(body.path) : '';
   const inLibrary = path && app.db.prepare('SELECT 1 FROM videos WHERE path = ? COLLATE NOCASE').get(path);
-  if (!path || !(path.toLowerCase().startsWith(root) || inLibrary) || !existsSync(path)) return fail(404, 'notFound', 'That file isn’t in the output folder or the video library any more');
+  if (!path || !(path.toLowerCase().startsWith(root) || (downloads && path.toLowerCase().startsWith(downloads)) || inLibrary) || !existsSync(path)) return fail(404, 'notFound', 'That file isn’t in the output folder or the video library any more');
   if (process.platform === 'win32') spawn('explorer.exe', [selectArg(path)], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
   return json({ ok: true, path });
 }
