@@ -4,7 +4,7 @@ import { mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { copyIsFresh, copyName, copyPath, LIMIT, whatsappArgs, whatsappPlan } from '../lib/whatsapp.js';
+import { copyIsFresh, copyName, copyPath, coverCard, LIMIT, oldCopyPath, whatsappArgs, whatsappPlan } from '../lib/whatsapp.js';
 
 const TEN_MINUTES = { duration: 616, width: 1920, height: 1080, fps: 30.003 };
 
@@ -39,9 +39,23 @@ test('FFmpeg arguments: H.264 and AAC with the index first; the first pass write
   assert.ok(!first.includes('aac'));
 });
 
+test('a cover with the players and the result is laid over the first second only', () => {
+  const cover = coverCard({
+    tournament: { name: 'Test Open' }, match: { draw: 'MD', round: 'Final', teamA: ['Ann Lee', 'Bea Ho'], teamB: ['Cat Ng', 'Dee Wu'], winner: 2 },
+    games: [[15, 21], [18, 21]], format: { points: 21, cap: 30, bestOf: 3 }, style: { box: '#102030' },
+  });
+  const ass = cover.ass({ width: 1280, height: 720 });
+  for (const text of ['CAT NG / DEE WU WIN', 'v ANN LEE / BEA HO', '0:00:01.00']) assert.ok(ass.includes(text), text);
+  assert.match(ass, /21.15/);
+  const args = whatsappArgs({ src: 'in.mp4', out: 'out.mp4', plan: whatsappPlan(TEN_MINUTES), pass: 2, cover: { colour: cover.colour, file: 'c.ass' } });
+  const filters = args[args.indexOf('-vf') + 1];
+  assert.match(filters, /drawbox=.*color=0x102030.*enable='lt\(t,1\)',ass=c\.ass/);
+});
+
 test('copies are named after the title, kept per file, and made again after a new render', () => {
   assert.equal(copyName('Lee / Ho v Ng: 21-15'), 'Lee & Ho v Ng - 21-15 (WhatsApp).mp4');
-  assert.equal(copyPath({ outputFolder: 'out' }, 7, 'clip:Rally 05.mp4'), join('out', '.work', 'match-7', 'whatsapp', 'clip Rally 05 - 180MB.mp4'));
+  assert.equal(copyPath({ outputFolder: 'out' }, 7, 'clip:Rally 05.mp4'), join('out', '.work', 'match-7', 'whatsapp', 'clip Rally 05 - WhatsApp.mp4'));
+  assert.equal(oldCopyPath({ outputFolder: 'out' }, 7, 'video'), join('out', '.work', 'match-7', 'whatsapp', 'video - 180MB.mp4'));
   const dir = mkdtempSync(join(tmpdir(), 'whatsapp-test-'));
   const [src, copy] = [join(dir, 'render.mp4'), join(dir, 'copy.mp4')];
   writeFileSync(src, 'a');

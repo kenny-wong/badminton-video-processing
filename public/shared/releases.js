@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.8.1', date: '2026-12-31', notes: [
+    'The WhatsApp copy of a match or its highlights now has a preview picture in the chat instead of a black screen: it opens with a second of the result card, with the players, who won and the score.',
+  ] },
   { version: '2.8.0', date: '2026-12-31', notes: [
     'Tournament page: a suggested video that’s wrong can be changed. “Review or change” beside Link video lists the unlinked videos and plays the one you click, so you see which game it is before linking it.',
     '“Choose video” opens the same box, instead of a list of file names. From a match you can link to the whole match or to one of its games.',
