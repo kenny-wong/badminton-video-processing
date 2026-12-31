@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.8.2', date: '2026-12-31', notes: [
+    'The WhatsApp copy opens with one card: the video’s own title card, there from the first frame for the chat preview. The extra result card of 2.8.1 is gone.',
+  ] },
   { version: '2.8.1', date: '2026-12-31', notes: [
     'The WhatsApp copy of a match or its highlights now has a preview picture in the chat instead of a black screen: it opens with a second of the result card, with the players, who won and the score.',
   ] },

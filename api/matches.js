@@ -32,9 +32,9 @@ import { nowIso } from '../lib/db.js';
 import { hdrPlayback, readSettings } from '../lib/settings.js';
 import { findTools } from '../lib/ffmpeg.js';
 import { renderedFile } from '../lib/rendered.js';
-import { copyPath, coverCard, makeCopy, oldCopyPath } from '../lib/whatsapp.js';
+import { copyPath, makeCopy, oldCopyPaths } from '../lib/whatsapp.js';
 import { findJob, jobView, startJob } from '../lib/jobs.js';
-import { describeOutput, loadMatch, matchFormat, renderMatch, shownGames, sourceFor } from '../lib/pipeline.js';
+import { describeOutput, loadMatch, matchFormat, renderMatch, sourceFor } from '../lib/pipeline.js';
 import { cleanFormat, cleanRallies, cleanStart } from '../public/shared/score.js';
 import { cleanCorners } from '../public/shared/court.js';
 import { cleanInset } from '../public/shared/inset.js';
@@ -370,14 +370,11 @@ export async function whatsapp({ request, params, app }) {
   if (!file) return fail(404, 'notFound', 'That video isn’t there any more');
   const id = loaded.match.id;
   const out = copyPath(settings, id, file.key);
-  // A rally clip starts on the court; a whole video or highlights opens with who played and the result.
-  const cover = file.kind === 'clip' ? null : coverCard({
-    tournament: loaded.tournament, match: loaded.match, games: shownGames(loaded), format: matchFormat(loaded.match),
-    style: matchBoard(app.db, settings.board, loaded.match, loaded.tournament),
-  });
+  // A clip, or a video made without a title card, starts on the court; the others start black, fading in.
+  const cover = file.kind !== 'clip' && file.options?.titleCard !== false;
   const job = startJob('whatsapp', `whatsapp:${id}:${file.key}`, async (j, signal) => {
     const made = await makeCopy(t, file.path, out, { signal, job: j, cover });
-    await rm(oldCopyPath(settings, id, file.key), { force: true });
+    for (const old of oldCopyPaths(settings, id, file.key)) await rm(old, { force: true });
     return { ...made, path: out, url: `/media/rendered/${id}?key=${encodeURIComponent(file.key)}&wa=1` };
   }, { queue: 'files', label: `WhatsApp copy: ${matchLabel(loaded.match)}` });
   return json(jobView(job), 202);
