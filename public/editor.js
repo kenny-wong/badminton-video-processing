@@ -1802,7 +1802,9 @@ export async function renderEditor(main, id, { runJob, errorNotice, progressBar 
     showSel.hidden = !files.length;
     if (showing && !files.some((f) => f.key === showing)) showVideo('');
     else showSel.value = showing;
-    youtube.setFiles(original ? [...files, original] : files);
+    // Rally clips are one-offs to download: not offered for upload.
+    const uploadable = files.filter((f) => f.kind !== 'clip');
+    youtube.setFiles(original ? [...uploadable, original] : uploadable);
   }
   /** Downloads the rendered file the player shows. */
   function downloadShown() {

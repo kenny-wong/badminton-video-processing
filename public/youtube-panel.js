@@ -1,5 +1,5 @@
 // The editor's YouTube box. Pick one of the match's finished files (the whole
-// video, the ★ highlights or a rally clip). Signed in to YouTube, the app uploads
+// video or the ★ highlights), or the original. Signed in to YouTube, the app uploads
 // it itself (a server job: privacy, the tournament's playlist, the link saved on
 // the match). By hand: one click copies the title, opens YouTube's upload page
 // and shows the file in Explorer.
@@ -20,7 +20,7 @@ const TIPS = {
   signIn: 'Opens Google’s sign-in in Chrome. Once signed in, the app uploads rendered videos to your channel itself.',
   signOut: 'Forgets the YouTube sign-in on this PC. Videos already uploaded stay on YouTube.',
   channel: 'The YouTube channel uploads go to',
-  file: 'Which finished video to upload: the whole match, the ★ highlights or a rally clip. Newest first.',
+  file: 'Which finished video to upload: the whole match or the ★ highlights, or the original. Newest first.',
   privacy: 'Who can watch the upload. Unlisted: only people you send the link to; it doesn’t show on your channel or in search. Private: only you. Public: everyone, in search too. You can change it later in YouTube Studio.',
   playlist: 'Puts the video in a YouTube playlist named after the tournament, so one link shares all its matches. The playlist is made with the first upload (Unlisted, or Public for public videos); later uploads from the tournament join it, and once the last one waiting is up the playlist is put in match order.',
   upload: 'Uploads the chosen video with its title and description (chapters too when there are at least 3), then saves its link on this match, replacing any earlier one. You can keep working; it shows on the Jobs page.',
@@ -175,7 +175,7 @@ export function youtubePanel({ id, preview, runJob, errorNotice, say, onUploaded
     return h('div', { class: 'render-about small' },
       s ? [h('div', { class: 'muted' }, 'Rendered with'), h('ul', {}, s.used.map((text) => h('li', {}, text))),
         s.off.length ? h('div', { class: 'muted' }, `Not used: ${s.off.join(', ')}`) : null]
-        : f.kind === 'clip' ? null : h('div', { class: 'muted' }, 'Its render options weren’t noted: it was rendered before version 2.6.2.'),
+        : h('div', { class: 'muted' }, 'Its render options weren’t noted: it was rendered before version 2.6.2.'),
       h('div', { class: 'row' }, h('button', { class: 'small', title: TIPS.download, onclick: (e) => onDownload(f, e.currentTarget) }, icon('download', 14), 'Download a copy ▾')));
   };
 

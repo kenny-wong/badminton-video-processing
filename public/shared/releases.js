@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.8.4', date: '2026-12-31', notes: [
+    'Editor: the YouTube box no longer lists rally clips, only the whole match, the highlights and the original. Clips are still under the player, to watch and download.',
+  ] },
   { version: '2.8.3', date: '2026-12-31', notes: [
     'Settings → Downloads: choose a folder for downloaded videos and pictures. They are saved there at once, without the Save box, or tick the option to keep being asked, starting in that folder.',
   ] },
