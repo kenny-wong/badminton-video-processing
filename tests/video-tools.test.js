@@ -170,12 +170,15 @@ test('refreshing from the folders finds new videos and drops the ones that have 
     const a = await makeVideo(dir, '20261101_121208.mp4');
     await makeVideo(dir, '20261101_130000.mp4');
     const first = await scanFolders(db, tools, { folders: [dir] });
-    assert.deepEqual([first.found, first.added, first.failed, first.missing], [2, 2, 0, 0]);
+    assert.deepEqual([first.found, first.added, first.fresh, first.failed, first.missing], [2, 2, 2, 0, 0]);
     // One gone file with nothing on it, one linked to a match, one on a drive that isn't there.
     db.prepare("INSERT INTO tournaments (be_id, name) VALUES ('t', 'T')").run();
     db.prepare("INSERT INTO matches (tournament_id, match_date, match_time, draw, round, team_a, team_b) VALUES (1, '2026-11-01', '09:00', 'WS', 'R1', '[]', '[]')").run();
     const b = await makeVideo(dir, '20261101_140000.mp4');
-    await scanFolders(db, tools, { folders: [dir] });
+    // A file changed since counts as changed, not as new.
+    utimesSync(a, new Date('2026-11-02T10:00:00Z'), new Date('2026-11-02T10:00:00Z'));
+    const next = await scanFolders(db, tools, { folders: [dir] });
+    assert.deepEqual([next.found, next.added, next.fresh], [3, 2, 1]);
     db.prepare('UPDATE videos SET match_id = 1 WHERE path = ?').run(b);
     db.prepare("INSERT INTO videos (path, size, modified_at) VALUES ('Q:\\nowhere\\x.mp4', 1, '2026-11-01T00:00:00Z')").run();
     rmSync(a);

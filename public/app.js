@@ -1706,7 +1706,7 @@ function returnTo(back, table) {
 
 /** What a folder scan found, in a sentence. */
 function scanText(r) {
-  return `Found ${r.found} video${r.found === 1 ? '' : 's'}; ${r.added} new or changed.${r.moved ? ` ${r.moved} found at a new place.` : ''}${r.linked ? ` ${r.linked} linked to ${r.linked === 1 ? 'a match' : 'matches'}.` : ''}${r.notConnected ? ` ${r.notConnected} tournament folder${r.notConnected === 1 ? ' isn’t' : 's aren’t'} on a connected drive.` : ''}${r.failed ? ` ${r.failed} couldn't be read.` : ''}${r.removed ? ` ${r.removed} gone from ${r.removed === 1 ? 'its folder was' : 'their folders were'} taken off the list.` : ''}${r.missing ? ` ${r.missing} missing ${r.missing === 1 ? 'one is' : 'ones are'} kept (linked to a match, or the folder can't be reached).` : ''}`;
+  return `${r.fresh || 'No'} new video${r.fresh === 1 ? '' : 's'} found, ${r.found} in all.${r.added > r.fresh ? ` ${r.added - r.fresh} changed since the last scan.` : ''}${r.moved ? ` ${r.moved} found at a new place.` : ''}${r.linked ? ` ${r.linked} linked to ${r.linked === 1 ? 'a match' : 'matches'}.` : ''}${r.notConnected ? ` ${r.notConnected} tournament folder${r.notConnected === 1 ? ' isn’t' : 's aren’t'} on a connected drive.` : ''}${r.failed ? ` ${r.failed} couldn't be read.` : ''}${r.removed ? ` ${r.removed} gone from ${r.removed === 1 ? 'its folder was' : 'their folders were'} taken off the list.` : ''}${r.missing ? ` ${r.missing} missing ${r.missing === 1 ? 'one is' : 'ones are'} kept (linked to a match, or the folder can't be reached).` : ''}`;
 }
 
 let latestDone = null; // the last "Get latest tournaments" outcome, shown once by the Tournaments page drawn after it

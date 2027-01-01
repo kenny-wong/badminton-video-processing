@@ -1,6 +1,9 @@
 // Release notes, newest first. Each new version adds its entry at the top
 // (tests/releases.test.js checks the first one is package.json's version).
 export const RELEASES = [
+  { version: '2.8.6', date: '2027-01-01', notes: [
+    'After a scan, the message starts with how many new videos were found, or says there were none. Files that only changed are counted separately.',
+  ] },
   { version: '2.8.5', date: '2027-01-01', notes: [
     'Tournament page: a “Scan video folder” button looks in this tournament’s folder for new videos and links the sure ones, without going to its Videos page. What it found and linked is shown there, with Undo.',
   ] },

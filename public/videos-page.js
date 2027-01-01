@@ -253,15 +253,15 @@ export async function renderTournamentVideos(main, id, ctx) {
  * `matchOf(link)` gives the match or game a link of the scan is on (the tournament page shows this too).
  */
 export function scanNotice(r, { undo, matchOf }) {
-  const parts = [`Found ${plural(r.found, 'video')} in ${r.folder}.`];
+  const parts = [`${plural(r.found, 'video')} in ${r.folder}.`];
   if (r.movedFrom) parts.push(`The folder was ${r.movedFrom} before.`);
   if (r.moved) parts.push(`${r.moved} already known ${r.moved === 1 ? 'one was' : 'ones were'} taken from their old place, with their links and tagging.`);
-  if (r.added) parts.push(`${r.added} new or changed.`);
+  if (r.added > r.fresh) parts.push(`${r.added - r.fresh} changed since the last scan.`);
   if (r.copies) parts.push(`${r.copies} ${r.copies === 1 ? 'is a copy' : 'are copies'} of videos in another folder.`);
   if (r.failed) parts.push(`${r.failed} couldn’t be read.`);
   if (r.unsure) parts.push(`${r.unsure} ${r.unsure === 1 ? 'has' : 'have'} a suggestion to check below.`);
   return h('div', { class: 'stack' },
-    h('div', { class: 'notice ok' }, icon('check', 16), parts.join(' ')),
+    h('div', { class: 'notice ok' }, icon('check', 16), h('strong', {}, r.fresh ? `${plural(r.fresh, 'new video')} found` : 'No new videos'), h('span', {}, parts.join(' '))),
     r.linked.length ? h('div', { class: 'card stack' },
       h('div', { class: 'row spread' }, h('h3', { class: 'card-title' }, icon('link'), `Linked ${plural(r.linked.length, 'video')}`),
         h('button', { type: 'button', class: 'small', title: 'Unlink these again; later scans leave them unlinked', onclick: undo }, 'Undo these links')),
