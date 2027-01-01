@@ -260,7 +260,7 @@ label.field { display: block; font-weight: 650; margin: 18px 0 6px; }
 .hint { color: var(--muted); font-size: var(--fs-sm); margin: 4px 0 0; }
 .hint.warn-text { color: var(--warn); }
 
-.notice { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius-sm); margin: 10px 0; border: 1px solid transparent; }
+.notice { overflow-wrap: anywhere; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius-sm); margin: 10px 0; border: 1px solid transparent; }
 .notice.ok { background: var(--yes-bg); color: var(--yes); border-color: color-mix(in srgb, var(--yes) 20%, transparent); }
 .notice.bad { background: var(--no-bg); color: var(--no); border-color: color-mix(in srgb, var(--no) 20%, transparent); white-space: pre-line; }
 .notice.warn { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 20%, transparent); }

@@ -30,7 +30,7 @@ import { passesStars, percents, resultLabel, starredUnits } from './shared/playe
 import { renderJobs, watchJobs } from './jobs-page.js';
 import { renderReleases } from './releases-page.js';
 import { renderTools } from './tools-page.js';
-import { renderTournamentVideos, renderVideos } from './videos-page.js';
+import { renderTournamentVideos, renderVideos, scanNotice } from './videos-page.js';
 import { matchStar } from './match-star.js';
 import { correctedTitle, openScoreDialog } from './score-dialog.js';
 import { doubtNotice } from './link-doubts.js';
@@ -756,7 +756,7 @@ async function renderTournament(id, notice = null, who = null) {
       for (const f of e.dataTransfer.files) {
         const v = all.find((x) => x.name.toLowerCase() === f.name.toLowerCase() && x.size === f.size);
         if (!v) {
-          fill(msg, h('div', { class: 'notice warn' }, `${f.name} isn’t among the scanned videos. Copy it into this tournament’s video folder and scan (its Videos page), then drop it again.`));
+          fill(msg, h('div', { class: 'notice warn' }, `${f.name} isn’t among the scanned videos. Copy it into this tournament’s video folder and press Scan video folder, then drop it again.`));
           return;
         }
         ids.push(v.id);
@@ -1421,6 +1421,39 @@ async function renderTournament(id, notice = null, who = null) {
     },
   }, icon('link', 16), 'Unlink all') : null;
 
+  // ---- new videos in this tournament's folder: the scan of its Videos page, started and followed from here ----
+  const scanBox = h('div');
+  const followScan = async (start) => {
+    scanBtn.disabled = true;
+    try {
+      const r = await runJob(scanBox, start);
+      if (!scanBox.isConnected) return; // left, or drawn again meanwhile (the new page follows the scan itself)
+      const undo = async () => {
+        try {
+          await api('/api/videos/unlink', { method: 'POST', body: { ids: r.linked.map((l) => l.videoId) } });
+          renderTournament(id);
+        } catch (err) {
+          fill(msg, errorNotice(err));
+        }
+      };
+      const matchOf = (l) => {
+        const m = matches.find((x) => x.id === l.parentId);
+        return m && { ...m, id: l.matchId, game: l.game };
+      };
+      renderTournament(id, h('div', { class: 'stack' }, scanNotice(r, { undo, matchOf }),
+        r.askWhose ? h('div', { class: 'notice warn' }, 'The videos don’t show clearly whose matches were filmed. Choose the player under “Filmed” on ', h('a', { href: `#/videos/${id}` }, 'this tournament’s Videos page'), ', then scan again.') : null));
+    } catch (err) {
+      fill(scanBox, errorNotice(err));
+      scanBtn.disabled = false;
+    }
+  };
+  const scanBtn = tournament.videoFolder ? h('button', {
+    type: 'button',
+    title: `Look for new videos in ${tournament.videoFolder} (on any drive), and link each one that surely shows a match or game without a video`,
+    onclick: () => followScan(() => api(`/api/tournaments/${id}/videos/scan`, { method: 'POST' })),
+  }, icon('scan', 16), 'Scan video folder')
+    : h('a', { class: 'btn', href: `#/videos/${id}`, title: 'No video folder is chosen for this tournament yet: choose it, and it’s scanned straight away' }, icon('scan', 16), 'Scan video folder');
+
   // ---- highlight reel: everyone's ★ rallies here, or one favourite player's ----
   const reelBtn = h('button', {
     title: 'Join the ★ rallies of the filmed matches here into one video',
@@ -1576,6 +1609,8 @@ async function renderTournament(id, notice = null, who = null) {
       remember(k, { message: j.error ?? 'Failed', detail: j.detail, retryAt: j.retryAt });
       show(Number(k.split(':')[1]));
     }
+    const scan = jobs.find((j) => j.key === `scan:t${id}` && (j.status === 'queued' || j.status === 'running'));
+    if (scan && !scanBtn.disabled) followScan(async () => scan);
     for (const j of jobs) {
       const uid = Number(j.key.split(':')[1]);
       const live = unitIds.has(uid) && (j.status === 'queued' || j.status === 'running');
@@ -1595,6 +1630,7 @@ async function renderTournament(id, notice = null, who = null) {
         tournament.badminfoId ? [' · ', h('a', { href: `https://badminfo.com/Tournament/${tournament.badminfoId}`, target: '_blank', rel: 'noopener' }, 'badminfo ↗')] : null,
         tournament.completedAt ? [' · ', h('span', { class: 'pill ok' }, '✓ Complete')] : null],
       h('a', { class: 'btn', href: `#/videos/${id}`, title: tournament.videoFolder ? `Its video folder: ${tournament.videoFolder}` : 'Choose its video folder, scan it and link the videos' }, icon('folder', 16), 'Videos'),
+      scanBtn,
       h('button', {
         title: tournament.completedAt ? 'Show it as unfinished again on the Tournaments page' : 'Nothing more to film, render or upload here (some matches had no video): stop highlighting it on the Tournaments page',
         onclick: async () => {
@@ -1623,6 +1659,7 @@ async function renderTournament(id, notice = null, who = null) {
         }, icon('trash', 16), 'Remove tournament'))),
       youtubeStatus()),
     msg,
+    scanBox,
     notice,
     custom?.el,
     doubtNotice(id, data.doubts),
@@ -1630,7 +1667,7 @@ async function renderTournament(id, notice = null, who = null) {
     tournament.league && videos.some((v) => !v.matchId) ? h('p', { class: 'muted small' }, 'Badminton England gives one start time for the whole team match, so videos aren’t matched to its rubbers by time: drag each onto its match.') : null,
     suggestions.length ? h('div', { class: 'notice info row spread' },
       h('span', {}, `${suggestions.length === 1 ? 'One video has a suggested match' : `${suggestions.length} videos have suggested matches`}, going by when they were recorded (one video per match, or per game when a match was filmed game by game). Check, then link.`), linkAll) : null,
-    !videos.length ? h('div', { class: 'notice warn' }, 'No videos yet. ', h('a', { href: `#/videos/${id}` }, 'Choose this tournament’s video folder'), '.') : null,
+    !videos.length ? h('div', { class: 'notice warn' }, 'No videos yet. ', tournament.videoFolder ? 'Put them in this tournament’s video folder, then press Scan video folder.' : [h('a', { href: `#/videos/${id}` }, 'Choose this tournament’s video folder'), '.']) : null,
     unmatched.length ? h('details', { class: 'unlinked-videos stack small' },
       h('summary', {}, icon('film', 15), `${unmatched.length} unlinked video${unmatched.length === 1 ? '' : 's'}`, h('span', { class: 'muted' }, ' · drag onto a match or game')),
       h('p', { class: 'hint' }, 'Drag a video onto its match or game, or use Choose video. You can also drop a scanned video from Explorer.'),

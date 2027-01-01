@@ -203,7 +203,7 @@ export async function renderTournamentVideos(main, id, ctx) {
       await api('/api/videos/unlink', { method: 'POST', body: { ids: scanned.linked.map((l) => l.videoId) } });
       redraw();
     }),
-    matchOf: (videoId) => videos.find((v) => v.id === videoId)?.match,
+    matchOf: (l) => videos.find((v) => v.id === l.videoId)?.match,
   }) : null;
 
   // ---- the videos ----
@@ -248,8 +248,11 @@ export async function renderTournamentVideos(main, id, ctx) {
     }) : h('p', { class: 'hint' }, folder.path ? 'No videos found yet. Scan the folder.' : 'No videos yet. Choose the folder they’re in.'));
 }
 
-/** What a scan found and linked, with the links listed so they can be checked, and undone. */
-function scanNotice(r, { undo, matchOf }) {
+/**
+ * What a scan found and linked, with the links listed so they can be checked, and undone.
+ * `matchOf(link)` gives the match or game a link of the scan is on (the tournament page shows this too).
+ */
+export function scanNotice(r, { undo, matchOf }) {
   const parts = [`Found ${plural(r.found, 'video')} in ${r.folder}.`];
   if (r.movedFrom) parts.push(`The folder was ${r.movedFrom} before.`);
   if (r.moved) parts.push(`${r.moved} already known ${r.moved === 1 ? 'one was' : 'ones were'} taken from their old place, with their links and tagging.`);
@@ -263,7 +266,7 @@ function scanNotice(r, { undo, matchOf }) {
       h('div', { class: 'row spread' }, h('h3', { class: 'card-title' }, icon('link'), `Linked ${plural(r.linked.length, 'video')}`),
         h('button', { type: 'button', class: 'small', title: 'Unlink these again; later scans leave them unlinked', onclick: undo }, 'Undo these links')),
       h('ul', { class: 'scan-linked small' }, r.linked.map((l) => {
-        const m = matchOf(l.videoId);
+        const m = matchOf(l);
         return h('li', {}, h('span', { class: 'muted' }, l.name), ' → ', m ? h('a', { href: `#/m/${m.id}` }, `${namesOf(m)} · ${eventOf(m)}`) : null,
           l.tagging?.moved ? h('span', { class: 'muted' }, ` (with its ${l.tagging.rallies} tagged rallies)`) : null);
       }))) : h('p', { class: 'hint' }, 'No new links were made.'));
